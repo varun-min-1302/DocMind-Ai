@@ -1,0 +1,6 @@
+{
+  "name": "DocMind AI",
+  "description": "Private personal AI-powered document management vault with OCR, semantic search, RAG assistant, and expiry tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
