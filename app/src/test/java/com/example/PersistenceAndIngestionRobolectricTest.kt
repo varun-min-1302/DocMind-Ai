@@ -135,6 +135,48 @@ class PersistenceAndIngestionRobolectricTest {
     }
 
     @Test
+    fun `fresh database starts completely empty across all tables`() = runTest {
+        val docs = database.documentDao().getAllDocumentsDirect()
+        val categories = database.categoryDao().getAllCategoriesDirect()
+        val chunks = database.documentDao().getAllChunks()
+        val sessions = database.chatDao().getAllSessions().first()
+
+        assertEquals(0, docs.size)
+        assertEquals(0, categories.size)
+        assertEquals(0, chunks.size)
+        assertEquals(0, sessions.size)
+    }
+
+    @Test
+    fun `insertDocument with zero categories creates general category on demand without foreign key violation`() = runTest {
+        val repository = DocumentRepositoryImpl(database)
+        val initialCategories = database.categoryDao().getAllCategoriesDirect()
+        assertEquals(0, initialCategories.size)
+
+        val docId = repository.insertDocument(
+            name = "TestDoc.txt",
+            mimeType = "text/plain",
+            fileUri = "file:///dummy/path",
+            categoryId = 0L,
+            extractedText = "Sample content for testing on-demand category creation",
+            summary = "Test summary",
+            tags = listOf("TestTag"),
+            issueDate = null,
+            expiryDate = null,
+            fileSize = 100L,
+            pageTexts = listOf("Sample content for testing on-demand category creation")
+        )
+
+        assertTrue(docId > 0)
+        val categoriesAfter = database.categoryDao().getAllCategoriesDirect()
+        assertEquals(1, categoriesAfter.size)
+        assertEquals("General", categoriesAfter.single().name)
+        val insertedDoc = database.documentDao().getDocumentByIdDirect(docId)
+        assertNotNull(insertedDoc)
+        assertEquals(categoriesAfter.single().id, insertedDoc?.categoryId)
+    }
+
+    @Test
     fun `set pin stores hash not plaintext and verifies input`() {
         val securityManager = SecurityManager(context)
         securityManager.setPin("1234")

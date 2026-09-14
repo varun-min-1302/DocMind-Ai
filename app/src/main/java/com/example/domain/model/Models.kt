@@ -80,3 +80,151 @@ data class ExtractedMetadata(
     val expiryDate: Long?,
     val keyEntities: List<String>
 )
+
+data class LexicalChunkMatch(
+    val chunkId: Long,
+    val documentId: Long,
+    val documentName: String = "",
+    val pageNumber: Int,
+    val chunkText: String,
+    val snippetText: String,
+    val score: Float = 0f
+)
+
+data class HybridSearchResult(
+    val chunkId: Long,
+    val documentId: Long,
+    val documentName: String,
+    val pageNumber: Int,
+    val chunkText: String,
+    val lexicalRank: Int? = null,
+    val semanticRank: Int? = null,
+    val lexicalScore: Float? = null,
+    val semanticScore: Float? = null,
+    val rrfScore: Float,
+    val isLowConfidence: Boolean = rrfScore < 0.020f
+)
+
+data class RerankedSearchResult(
+    val chunkId: Long,
+    val documentId: Long,
+    val documentName: String,
+    val pageNumber: Int,
+    val chunkText: String,
+    val lexicalRank: Int? = null,
+    val semanticRank: Int? = null,
+    val lexicalScore: Float? = null,
+    val semanticScore: Float? = null,
+    val rrfScore: Float,
+    val finalScore: Float,
+    val categoryBoost: Float = 0.0f,
+    val favoriteBoost: Float = 0.0f,
+    val recencyBoost: Float = 0.0f,
+    val diversityPenalty: Float = 0.0f,
+    val isLowConfidence: Boolean = rrfScore < 0.020f,
+    val categoryName: String? = null
+)
+
+data class DocumentRerankMetadata(
+    val id: Long,
+    val isFavorite: Boolean,
+    val modifiedAt: Long,
+    val createdAt: Long,
+    val categoryId: Long,
+    val categoryName: String?
+)
+
+data class RagContext(
+    val query: String,
+    val sources: List<RagContextSource>,
+    val formattedContext: String,
+    val estimatedTokenCount: Int,
+    val maxTokenBudget: Int
+)
+
+data class RagContextSource(
+    val sourceIndex: Int,
+    val chunkId: Long,
+    val documentId: Long,
+    val documentName: String,
+    val pageNumber: Int?,
+    val chunkText: String,
+    val rrfScore: Float,
+    val finalScore: Float,
+    val isLowConfidence: Boolean,
+    val isTruncated: Boolean = false,
+    val estimatedTokenCount: Int = 0,
+    val originalTokenCount: Int = estimatedTokenCount
+)
+
+data class CitationOccurrence(
+    val sourceIndex: Int,
+    val startIndex: Int,
+    val endIndex: Int,
+    val rawText: String
+)
+
+data class ValidatedCitation(
+    val sourceIndex: Int,
+    val chunkId: Long?,
+    val documentId: Long,
+    val documentName: String,
+    val pageNumber: Int,
+    val snippetText: String
+)
+
+data class CitationValidationResult(
+    val cleanedAnswer: String,
+    val validCitations: List<ValidatedCitation>,
+    val invalidSourceIndices: List<Int>,
+    val occurrences: List<CitationOccurrence> = emptyList()
+)
+
+data class RelatedDocumentMatch(
+    val document: DocumentItem,
+    val similarityScore: Float,
+    val confidenceLabel: String
+)
+
+data class IndexingStats(
+    val totalDocuments: Int,
+    val totalChunks: Int,
+    val indexedChunks: Int,
+    val pendingChunks: Int,
+    val failedDocuments: Int,
+    val ftsCount: Int
+)
+
+data class DocumentHealth(
+    val fileReadable: Boolean,
+    val textExtracted: Boolean,
+    val ocrCompleted: Boolean,
+    val searchIndexed: Boolean,
+    val semanticReady: Boolean,
+    val totalChunks: Int,
+    val indexedChunks: Int
+)
+
+data class AttentionItem(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val iconType: AttentionIconType,
+    val actionType: AttentionActionType,
+    val targetId: Long? = null
+)
+
+enum class AttentionIconType {
+    WARNING,
+    PENDING,
+    ERROR,
+    EXPIRY
+}
+
+enum class AttentionActionType {
+    NAVIGATE_EXPIRING,
+    NAVIGATE_SEARCH_INDEXING,
+    RETRY_FAILED,
+    NAVIGATE_DOCUMENT
+}
+

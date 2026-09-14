@@ -4,9 +4,13 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ai.AIProviderManager
+import com.example.data.ai.AIProviderType
 import com.example.data.local.database.DocMindDatabase
+import com.example.data.local.entity.ChatMessageCitationEntity
 import com.example.data.repository.ChatRepositoryImpl
 import com.example.data.repository.DocumentRepositoryImpl
+import com.example.data.retrieval.CitationValidator
+import com.example.data.retrieval.CitationValidatorImpl
 import com.example.domain.model.RagChunkMatch
 import com.example.domain.repository.ChatRepository
 import com.example.domain.repository.DocumentRepository
@@ -24,6 +28,7 @@ data class AssistantUiMessage(
     val role: String,
     val content: String,
     val sources: List<RagChunkMatch> = emptyList(),
+    val citations: List<ChatMessageCitationEntity> = emptyList(),
     val timestamp: Long = System.currentTimeMillis()
 )
 
@@ -34,13 +39,16 @@ data class AssistantUiState(
     val activeSessionId: Long = 0L,
     val isCloudEngine: Boolean = false,
     val engineName: String = "",
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val showSwitchToCloudAction: Boolean = false
 )
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class AssistantViewModel(application: Application) : AndroidViewModel(application) {
     private val database = DocMindDatabase.getInstance(application)
     private val documentRepository: DocumentRepository = DocumentRepositoryImpl(database)
     private val chatRepository: ChatRepository = ChatRepositoryImpl(database.chatDao())
+    private val citationValidator: CitationValidator = CitationValidatorImpl()
     val aiProviderManager = AIProviderManager(application)
 
     private val _uiState = MutableStateFlow(
@@ -57,7 +65,10 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         viewModelScope.launch {
-            ensureActiveSession()
+            val sessions = chatRepository.getAllSessions().first()
+            if (sessions.isNotEmpty()) {
+                activeSessionId.value = sessions.first().id
+            }
         }
 
         viewModelScope.launch {
@@ -68,11 +79,13 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 .collect { entities ->
                     val uiMessages = entities.map { entity ->
+                        val citations = chatRepository.getCitationsForMessage(entity.id)
                         AssistantUiMessage(
                             id = entity.id,
                             role = entity.role,
                             content = entity.content,
                             sources = parseSourceDocIds(entity.sourceDocIds),
+                            citations = citations,
                             timestamp = entity.timestamp
                         )
                     }
@@ -84,10 +97,29 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 }
         }
+
+        viewModelScope.launch {
+            aiProviderManager.currentType.collect { _ ->
+                _uiState.value = _uiState.value.copy(
+                    isCloudEngine = aiProviderManager.isCloudBased,
+                    engineName = aiProviderManager.providerName
+                )
+            }
+        }
     }
 
     fun onInputChange(input: String) {
         _uiState.value = _uiState.value.copy(currentInput = input)
+    }
+
+    fun switchToCloudProvider() {
+        aiProviderManager.setProviderType(AIProviderType.CLOUD_GEMINI)
+        _uiState.value = _uiState.value.copy(
+            isCloudEngine = true,
+            engineName = aiProviderManager.providerName,
+            errorMessage = null,
+            showSwitchToCloudAction = false
+        )
     }
 
     fun sendMessage(queryText: String) {
@@ -98,7 +130,8 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.value = _uiState.value.copy(
             currentInput = "",
             isThinking = true,
-            errorMessage = null
+            errorMessage = null,
+            showSwitchToCloudAction = false
         )
 
         viewModelScope.launch {
@@ -109,18 +142,35 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                     // 1. Record user message before running retrieval/AI so the conversation survives failures.
                     chatRepository.addMessage(sessionId, "user", cleanQuery, "")
 
-                    // 2. Retrieve the most relevant chunks from the vault.
-                    val relevantChunks = documentRepository.findRelevantChunks(cleanQuery, topK = 3)
+                    // 2. Build authoritative RAG context from the vault.
+                    val ragContext = documentRepository.buildRagContext(cleanQuery, maxTokenBudget = 2500)
 
-                    // 3. Synthesize an answer with the active provider.
-                    val aiResponse = aiProviderManager.answerQuestion(cleanQuery, relevantChunks)
+                    // 3. Synthesize an answer with the active provider using retrieved context chunks.
+                    val contextChunks = ragContext.sources.map { source ->
+                        RagChunkMatch(
+                            documentId = source.documentId,
+                            documentTitle = source.documentName,
+                            pageNumber = source.pageNumber ?: 1,
+                            chunkText = source.chunkText,
+                            score = source.finalScore
+                        )
+                    }
+                    val aiResponse = aiProviderManager.answerQuestion(cleanQuery, contextChunks)
 
-                    // 4. Persist source references using the existing compact wire format.
-                    val sourceString = relevantChunks.joinToString(";") {
-                        "${it.documentId}|${it.documentTitle}|${it.pageNumber}|${it.chunkText.replace("|", "").replace(";", "")}"
+                    // 4. Validate citations against the authoritative RagContext.
+                    val validationResult = citationValidator.validate(aiResponse.text, ragContext)
+
+                    // 5. Persist assistant message and valid citations atomically.
+                    val sourceString = validationResult.validCitations.joinToString(";") { citation ->
+                        "${citation.documentId}|${citation.documentName}|${citation.pageNumber}|${citation.snippetText.replace("|", "").replace(";", "")}"
                     }
 
-                    chatRepository.addMessage(sessionId, "assistant", aiResponse.text, sourceString)
+                    chatRepository.addAssistantMessageWithCitations(
+                        sessionId = sessionId,
+                        content = validationResult.cleanedAnswer,
+                        sourceDocIds = sourceString,
+                        citations = validationResult.validCitations
+                    )
                 } catch (e: Exception) {
                     // Keep the UI usable if retrieval/provider work fails.
                     val message = e.message ?: "Please try again."
@@ -130,12 +180,20 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                             chatRepository.addMessage(
                                 sessionId,
                                 "assistant",
-                                "I couldn't complete that request. $message",
+                                "I couldn't complete that request using ${aiProviderManager.providerName}. $message",
                                 ""
                             )
                         }
                     }
-                    _uiState.value = _uiState.value.copy(errorMessage = message)
+                    val canOfferCloud = !aiProviderManager.isCloudBased && aiProviderManager.isCloudConfigured()
+                    _uiState.value = _uiState.value.copy(
+                        errorMessage = if (!aiProviderManager.isCloudBased) {
+                            "Local processing failed: $message"
+                        } else {
+                            "Cloud processing failed: $message"
+                        },
+                        showSwitchToCloudAction = canOfferCloud
+                    )
                 } finally {
                     _uiState.value = _uiState.value.copy(isThinking = false)
                 }
@@ -151,7 +209,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                     if (oldSessionId != null) {
                         chatRepository.deleteSession(oldSessionId)
                     }
-                    activeSessionId.value = chatRepository.createSession("New conversation")
+                    activeSessionId.value = null
                 }
             }
         }

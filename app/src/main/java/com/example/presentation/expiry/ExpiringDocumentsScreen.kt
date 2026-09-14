@@ -19,14 +19,15 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -38,9 +39,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.DocumentItem
 import com.example.presentation.components.DocumentTypeIcon
@@ -78,14 +81,19 @@ fun ExpiringDocumentsScreen(
     Scaffold(
         modifier = modifier.testTag("expiring_documents_screen"),
         topBar = {
-            TopAppBar(
-                title = { Text("Expiring Documents", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 1.dp
+            ) {
+                TopAppBar(
+                    title = { Text("Expiring Documents", fontWeight = FontWeight.Bold) },
+                    navigationIcon = {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
                     }
-                }
-            )
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -93,31 +101,26 @@ fun ExpiringDocumentsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Filter row
-            Row(
+            SingleChoiceSegmentedButtonRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                FilterChip(
-                    selected = filterType == 0,
-                    onClick = { filterType = 0 },
-                    label = { Text("All (${expiringDocs.size})") }
+                val filterOptions = listOf(
+                    "All (${expiringDocs.size})",
+                    "Within 30 Days",
+                    "Expired"
                 )
-                FilterChip(
-                    selected = filterType == 1,
-                    onClick = { filterType = 1 },
-                    label = { Text("Within 30 Days") },
-                    leadingIcon = {
-                        Icon(Icons.Default.Warning, contentDescription = null, modifier = Modifier.size(16.dp))
+                filterOptions.forEachIndexed { index, label ->
+                    SegmentedButton(
+                        selected = filterType == index,
+                        onClick = { filterType = index },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = filterOptions.size),
+                        icon = { SegmentedButtonDefaults.Icon(active = filterType == index) }
+                    ) {
+                        Text(label, maxLines = 1)
                     }
-                )
-                FilterChip(
-                    selected = filterType == 2,
-                    onClick = { filterType = 2 },
-                    label = { Text("Expired") }
-                )
+                }
             }
 
             if (filteredList.isEmpty()) {
@@ -131,7 +134,7 @@ fun ExpiringDocumentsScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(filteredList) { doc ->
                         ExpiringDocCard(
@@ -159,15 +162,15 @@ fun ExpiringDocCard(
 
     val badgeColor = when {
         diffDays < 0 -> MaterialTheme.colorScheme.errorContainer
-        diffDays <= 7 -> Color(0xFFFFD8D6)
-        diffDays <= 30 -> MaterialTheme.colorScheme.secondaryContainer
+        diffDays <= 7 -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f)
+        diffDays <= 30 -> MaterialTheme.colorScheme.tertiaryContainer
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
 
     val textColor = when {
         diffDays < 0 -> MaterialTheme.colorScheme.onErrorContainer
-        diffDays <= 7 -> Color(0xFF93000A)
-        diffDays <= 30 -> MaterialTheme.colorScheme.onSecondaryContainer
+        diffDays <= 7 -> MaterialTheme.colorScheme.onErrorContainer
+        diffDays <= 30 -> MaterialTheme.colorScheme.onTertiaryContainer
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -179,16 +182,17 @@ fun ExpiringDocCard(
         else -> "Expires in ${diffDays / 30} months"
     }
 
-    Card(
+    Surface(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
             .testTag("expiring_doc_card_${document.id}"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        tonalElevation = 1.dp
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -196,14 +200,17 @@ fun ExpiringDocCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
-                    DocumentTypeIcon(mimeType = document.mimeType)
+                    DocumentTypeIcon(mimeType = document.mimeType, modifier = Modifier.size(38.dp))
                     Column {
                         Text(
                             text = document.name,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = document.categoryName,

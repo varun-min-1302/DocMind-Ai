@@ -50,7 +50,7 @@ class DocumentIngestionManager(
         var persistentUri: String? = null
         try {
             onStatus("Extracting text and structure...")
-            val extraction = extractor.extractDocument(source.uri, source.mimeType).getOrThrow()
+            val extraction = extractor.extractDocument(source.uri, source.mimeType, source.fileName).getOrThrow()
             persistentUri = extraction.persistentUri
             if (extraction.text.isBlank()) {
                 error("No readable text was found in the document.")

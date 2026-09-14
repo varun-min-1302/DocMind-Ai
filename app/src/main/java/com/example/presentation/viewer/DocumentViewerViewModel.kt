@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.ai.AIProviderManager
 import com.example.data.local.database.DocMindDatabase
 import com.example.data.repository.DocumentRepositoryImpl
+import com.example.domain.model.DocumentHealth
 import com.example.domain.model.DocumentItem
+import com.example.domain.model.RelatedDocumentMatch
 import com.example.domain.repository.DocumentRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +20,10 @@ data class DocumentViewerUiState(
     val isLoading: Boolean = true,
     val isAiProcessing: Boolean = false,
     val aiInsightText: String? = null,
-    val selectedTab: Int = 0 // 0: Overview, 1: Extracted Text, 2: AI Insights
+    val selectedTab: Int = 0, // 0: Overview, 1: Extracted Text, 2: AI Insights
+    val health: DocumentHealth? = null,
+    val relatedDocuments: List<RelatedDocumentMatch> = emptyList(),
+    val isReindexing: Boolean = false
 )
 
 class DocumentViewerViewModel(
@@ -34,6 +39,7 @@ class DocumentViewerViewModel(
 
     init {
         loadDocument()
+        refreshHealthAndRelated()
     }
 
     private fun loadDocument() {
@@ -43,7 +49,33 @@ class DocumentViewerViewModel(
                     document = doc,
                     isLoading = false
                 )
+                refreshHealthAndRelated()
             }
+        }
+    }
+
+    fun refreshHealthAndRelated() {
+        viewModelScope.launch {
+            val health = repository.getDocumentHealth(documentId)
+            val related = repository.getRelatedDocuments(documentId)
+            _uiState.value = _uiState.value.copy(
+                health = health,
+                relatedDocuments = related
+            )
+        }
+    }
+
+    fun retryIndexing() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isReindexing = true)
+            repository.reindexDocument(documentId)
+            val health = repository.getDocumentHealth(documentId)
+            val related = repository.getRelatedDocuments(documentId)
+            _uiState.value = _uiState.value.copy(
+                health = health,
+                relatedDocuments = related,
+                isReindexing = false
+            )
         }
     }
 
