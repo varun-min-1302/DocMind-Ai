@@ -2,7 +2,11 @@ package com.example.presentation.settings
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
+import com.example.data.update.UpdateState
+import com.example.presentation.components.UpdateDetailsDialog
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -138,8 +142,10 @@ fun SettingsScreen(
     val storageBreakdown by homeViewModel.storageBreakdown.collectAsState()
     val indexingStats by homeViewModel.indexingStats.collectAsState()
     val isReindexing by homeViewModel.isReindexing.collectAsState()
+    val updateState by homeViewModel.updateState.collectAsState()
 
     // Dialog states
+    var showSettingsUpdateDialog by remember { mutableStateOf(false) }
     var showSetPinDialog by remember { mutableStateOf(false) }
     var showChangePinDialog by remember { mutableStateOf(false) }
     var showDisablePinWarningDialog by remember { mutableStateOf(false) }
@@ -1041,7 +1047,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "v1.0 • Personal AI Document Vault",
+                            text = "v${com.example.BuildConfig.VERSION_NAME} • Personal AI Document Vault",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -1054,6 +1060,64 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    // Update Status Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = "Update Status",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            val statusText = when (val state = updateState) {
+                                is UpdateState.Idle -> "Not checked yet"
+                                is UpdateState.Checking -> "Checking for updates..."
+                                is UpdateState.UpToDate -> "DocMind is up to date"
+                                is UpdateState.UpdateAvailable -> "Version ${state.info.latestVersion} available"
+                                is UpdateState.Error -> state.message
+                            }
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (updateState is UpdateState.UpdateAvailable) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+
+                        if (updateState is UpdateState.Checking) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (updateState is UpdateState.UpdateAvailable) {
+                                    Button(
+                                        onClick = { showSettingsUpdateDialog = true },
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text("View update")
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = { homeViewModel.checkForUpdates(isManual = true) },
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("Check for updates")
+                                }
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -1469,6 +1533,23 @@ fun SettingsScreen(
                     Text("Close")
                 }
             }
+        )
+    }
+
+    // Update Details Dialog
+    if (showSettingsUpdateDialog && updateState is UpdateState.UpdateAvailable) {
+        val info = (updateState as UpdateState.UpdateAvailable).info
+        UpdateDetailsDialog(
+            info = info,
+            onUpdateNow = {
+                showSettingsUpdateDialog = false
+                val downloadUrl = info.apkAsset?.downloadUrl ?: info.release.htmlUrl
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { context.startActivity(intent) }
+            },
+            onDismiss = { showSettingsUpdateDialog = false }
         )
     }
 }

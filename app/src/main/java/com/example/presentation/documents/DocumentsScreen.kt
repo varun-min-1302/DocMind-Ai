@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
@@ -232,9 +233,9 @@ fun DocumentsScreen(
         }
     }
 
-    // Chronological grouping
-    val dateGroups = remember(filteredDocs) {
-        DocumentGroupingUtils.groupDocumentsByChronology(filteredDocs)
+    // Document grouping according to active sort order
+    val dateGroups = remember(filteredDocs, sortOrder) {
+        DocumentGroupingUtils.groupDocuments(filteredDocs, sortOrder)
     }
 
     Scaffold(
@@ -414,6 +415,9 @@ fun DocumentsScreen(
 
                                     DropdownMenuItem(
                                         text = { Text("Sort by Date (Newest first)") },
+                                        trailingIcon = if (sortOrder == DocumentSortOrder.DATE_DESC) {
+                                            { Icon(Icons.Default.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary) }
+                                        } else null,
                                         onClick = {
                                             sortOrder = DocumentSortOrder.DATE_DESC
                                             showTopOverflowMenu = false
@@ -421,6 +425,9 @@ fun DocumentsScreen(
                                     )
                                     DropdownMenuItem(
                                         text = { Text("Sort by Date (Oldest first)") },
+                                        trailingIcon = if (sortOrder == DocumentSortOrder.DATE_ASC) {
+                                            { Icon(Icons.Default.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary) }
+                                        } else null,
                                         onClick = {
                                             sortOrder = DocumentSortOrder.DATE_ASC
                                             showTopOverflowMenu = false
@@ -428,6 +435,9 @@ fun DocumentsScreen(
                                     )
                                     DropdownMenuItem(
                                         text = { Text("Sort by Name (A-Z)") },
+                                        trailingIcon = if (sortOrder == DocumentSortOrder.NAME_ASC) {
+                                            { Icon(Icons.Default.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary) }
+                                        } else null,
                                         onClick = {
                                             sortOrder = DocumentSortOrder.NAME_ASC
                                             showTopOverflowMenu = false
@@ -435,6 +445,9 @@ fun DocumentsScreen(
                                     )
                                     DropdownMenuItem(
                                         text = { Text("Sort by Name (Z-A)") },
+                                        trailingIcon = if (sortOrder == DocumentSortOrder.NAME_DESC) {
+                                            { Icon(Icons.Default.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary) }
+                                        } else null,
                                         onClick = {
                                             sortOrder = DocumentSortOrder.NAME_DESC
                                             showTopOverflowMenu = false
@@ -442,6 +455,9 @@ fun DocumentsScreen(
                                     )
                                     DropdownMenuItem(
                                         text = { Text("Sort by Size (Largest first)") },
+                                        trailingIcon = if (sortOrder == DocumentSortOrder.SIZE_DESC) {
+                                            { Icon(Icons.Default.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary) }
+                                        } else null,
                                         onClick = {
                                             sortOrder = DocumentSortOrder.SIZE_DESC
                                             showTopOverflowMenu = false
@@ -449,6 +465,9 @@ fun DocumentsScreen(
                                     )
                                     DropdownMenuItem(
                                         text = { Text("Sort by Size (Smallest first)") },
+                                        trailingIcon = if (sortOrder == DocumentSortOrder.SIZE_ASC) {
+                                            { Icon(Icons.Default.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary) }
+                                        } else null,
                                         onClick = {
                                             sortOrder = DocumentSortOrder.SIZE_ASC
                                             showTopOverflowMenu = false
@@ -571,7 +590,7 @@ fun DocumentsScreen(
                         val groupDocIds = group.documents.map { it.id }.toSet()
                         val allGroupSelected = isSelectionMode && groupDocIds.all { it in selectedDocIds }
 
-                        item(key = "header_${group.dateStartMillis}") {
+                        item(key = "header_${group.groupKey}") {
                             FilesDateHeader(
                                 title = group.title,
                                 monthYearLabel = if (groupIndex == 0) group.monthYearLabel else null,
@@ -625,7 +644,7 @@ fun DocumentsScreen(
                         val allGroupSelected = isSelectionMode && groupDocIds.all { it in selectedDocIds }
 
                         item(
-                            key = "header_${group.dateStartMillis}",
+                            key = "header_${group.groupKey}",
                             span = { GridItemSpan(2) }
                         ) {
                             FilesDateHeader(

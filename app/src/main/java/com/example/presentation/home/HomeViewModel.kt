@@ -21,6 +21,8 @@ import com.example.data.preferences.NotificationPreferences
 import com.example.data.preferences.ThemeMode
 import com.example.data.storage.StorageBreakdown
 import com.example.data.storage.StorageUtils
+import com.example.data.update.UpdateRepository
+import com.example.data.update.UpdateState
 import com.example.domain.model.AttentionActionType
 import com.example.domain.model.AttentionIconType
 import com.example.domain.model.AttentionItem
@@ -84,6 +86,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val categoryDocCounts = repository.getCategoryDocumentCounts()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
+    val updateRepository = UpdateRepository(preferences = appPreferences)
+    private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
+
+    val isUpdateBannerVisible: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(
+        updateState,
+        appPreferences.dismissedReleaseTag
+    ) { state, dismissedTag ->
+        if (state is UpdateState.UpdateAvailable) {
+            state.info.release.tagName != dismissedTag
+        } else {
+            false
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
     private val importMutex = Mutex()
     private val _isProcessing = MutableStateFlow(false)
     val isProcessing: StateFlow<Boolean> = _isProcessing.asStateFlow()
@@ -111,6 +128,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         refreshIndexingStats()
+        checkForUpdates(isManual = false)
+    }
+
+    fun checkForUpdates(isManual: Boolean = false) {
+        viewModelScope.launch {
+            _updateState.value = UpdateState.Checking
+            _updateState.value = updateRepository.checkForUpdates(isManual = isManual)
+        }
+    }
+
+    fun dismissUpdate(tagName: String) {
+        appPreferences.setDismissedReleaseTag(tagName)
     }
 
     fun setThemeMode(mode: ThemeMode) = appPreferences.setThemeMode(mode)

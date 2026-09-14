@@ -168,4 +168,92 @@ class DocumentsFilesLayoutAndChronologicalGroupingTest {
         selectedIds = selectedIds - groupDocIds
         assertTrue(selectedIds.isEmpty())
     }
+
+    @Test
+    fun testGroupDocuments_dateDesc() {
+        val doc1 = createDoc(1L, "Old.pdf", 1000L)
+        val doc2 = createDoc(2L, "Newest.pdf", 3000L)
+        val doc3 = createDoc(3L, "Middle.pdf", 2000L)
+
+        val groups = DocumentGroupingUtils.groupDocuments(
+            listOf(doc1, doc2, doc3),
+            DocumentSortOrder.DATE_DESC
+        )
+        val flattenedDocs = groups.flatMap { it.documents }
+        assertEquals(listOf(2L, 3L, 1L), flattenedDocs.map { it.id })
+    }
+
+    @Test
+    fun testGroupDocuments_dateAsc() {
+        val doc1 = createDoc(1L, "Old.pdf", 1000L)
+        val doc2 = createDoc(2L, "Newest.pdf", 3000L)
+        val doc3 = createDoc(3L, "Middle.pdf", 2000L)
+
+        val groups = DocumentGroupingUtils.groupDocuments(
+            listOf(doc2, doc1, doc3),
+            DocumentSortOrder.DATE_ASC
+        )
+        val flattenedDocs = groups.flatMap { it.documents }
+        assertEquals(listOf(1L, 3L, 2L), flattenedDocs.map { it.id })
+    }
+
+    @Test
+    fun testGroupDocuments_nameAsc() {
+        val docZ = createDoc(1L, "Zebra.pdf", 1000L)
+        val docA = createDoc(2L, "Alpha.pdf", 2000L)
+        val docM = createDoc(3L, "Mango.pdf", 3000L)
+
+        val groups = DocumentGroupingUtils.groupDocuments(
+            listOf(docZ, docA, docM),
+            DocumentSortOrder.NAME_ASC
+        )
+        val flattenedDocs = groups.flatMap { it.documents }
+        assertEquals(listOf("Alpha.pdf", "Mango.pdf", "Zebra.pdf"), flattenedDocs.map { it.name })
+        assertEquals(listOf("A", "M", "Z"), groups.map { it.title })
+    }
+
+    @Test
+    fun testGroupDocuments_nameDesc() {
+        val docZ = createDoc(1L, "Zebra.pdf", 1000L)
+        val docA = createDoc(2L, "Alpha.pdf", 2000L)
+        val docM = createDoc(3L, "Mango.pdf", 3000L)
+
+        val groups = DocumentGroupingUtils.groupDocuments(
+            listOf(docA, docZ, docM),
+            DocumentSortOrder.NAME_DESC
+        )
+        val flattenedDocs = groups.flatMap { it.documents }
+        assertEquals(listOf("Zebra.pdf", "Mango.pdf", "Alpha.pdf"), flattenedDocs.map { it.name })
+        assertEquals(listOf("Z", "M", "A"), groups.map { it.title })
+    }
+
+    @Test
+    fun testGroupDocuments_sizeDesc() {
+        val docSmall = createDoc(1L, "Small.pdf", 1000L, size = 50 * 1024L) // 50 kB
+        val docLarge = createDoc(2L, "Large.pdf", 2000L, size = 5 * 1024 * 1024L) // 5 MB
+        val docMedium = createDoc(3L, "Medium.pdf", 3000L, size = 500 * 1024L) // 500 kB
+        val docVLarge = createDoc(4L, "VLarge.pdf", 4000L, size = 25 * 1024 * 1024L) // 25 MB
+
+        val groups = DocumentGroupingUtils.groupDocuments(
+            listOf(docSmall, docLarge, docMedium, docVLarge),
+            DocumentSortOrder.SIZE_DESC
+        )
+        val flattenedDocs = groups.flatMap { it.documents }
+        assertEquals(listOf(4L, 2L, 3L, 1L), flattenedDocs.map { it.id })
+    }
+
+    @Test
+    fun testGroupDocuments_sizeAsc() {
+        val docSmall = createDoc(1L, "Small.pdf", 1000L, size = 50 * 1024L)
+        val docLarge = createDoc(2L, "Large.pdf", 2000L, size = 5 * 1024 * 1024L)
+        val docMedium = createDoc(3L, "Medium.pdf", 3000L, size = 500 * 1024L)
+        val docVLarge = createDoc(4L, "VLarge.pdf", 4000L, size = 25 * 1024 * 1024L)
+
+        val groups = DocumentGroupingUtils.groupDocuments(
+            listOf(docVLarge, docLarge, docMedium, docSmall),
+            DocumentSortOrder.SIZE_ASC
+        )
+        val flattenedDocs = groups.flatMap { it.documents }
+        assertEquals(listOf(1L, 3L, 2L, 4L), flattenedDocs.map { it.id })
+    }
 }

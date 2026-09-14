@@ -45,6 +45,7 @@ class AppPreferences(context: Context) {
     private val docPrefs = context.getSharedPreferences("docmind_doc_prefs", Context.MODE_PRIVATE)
     private val appPrefs = context.getSharedPreferences("docmind_appearance_prefs", Context.MODE_PRIVATE)
     private val notifPrefs = context.getSharedPreferences("docmind_notification_prefs", Context.MODE_PRIVATE)
+    private val updatePrefs = context.getSharedPreferences("docmind_update_prefs", Context.MODE_PRIVATE)
 
     // Appearance
     private val _themeMode = MutableStateFlow(
@@ -151,6 +152,23 @@ class AppPreferences(context: Context) {
         _notificationPreferences.value = preferences
     }
 
+    // Updates
+    private val _dismissedReleaseTag = MutableStateFlow(updatePrefs.getString(KEY_DISMISSED_RELEASE_TAG, null))
+    val dismissedReleaseTag: StateFlow<String?> = _dismissedReleaseTag.asStateFlow()
+
+    fun getLastUpdateCheckTimestamp(): Long = updatePrefs.getLong(KEY_LAST_UPDATE_CHECK, 0L)
+
+    fun setLastUpdateCheckTimestamp(timestamp: Long) {
+        updatePrefs.edit().putLong(KEY_LAST_UPDATE_CHECK, timestamp).apply()
+    }
+
+    fun getDismissedReleaseTag(): String? = _dismissedReleaseTag.value
+
+    fun setDismissedReleaseTag(tag: String?) {
+        updatePrefs.edit().putString(KEY_DISMISSED_RELEASE_TAG, tag).apply()
+        _dismissedReleaseTag.value = tag
+    }
+
     companion object {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
@@ -164,6 +182,8 @@ class AppPreferences(context: Context) {
         private const val KEY_NOTIF_EXPIRY = "notif_expiry"
         private const val KEY_NOTIF_SECURITY = "notif_security"
         private const val KEY_NOTIF_INDEXING = "notif_indexing"
+        private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
+        private const val KEY_DISMISSED_RELEASE_TAG = "dismissed_release_tag"
 
         @Volatile
         private var instance: AppPreferences? = null

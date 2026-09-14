@@ -2,182 +2,161 @@
 
 > Private documents. Smarter search.
 
-DocMind AI is an Android-first personal document vault designed for privacy-conscious document organization, fast search, and on-device intelligence. It lets you store documents locally, extract text with optical character recognition (OCR), search across files using keyword and semantic retrieval, and ask questions about your documents with strict source citations.
+An Android-first private document vault with on-device OCR, semantic search, grounded AI assistance, and strong local-first privacy.
+
+[![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white)](https://android.com)
+[![Language](https://img.shields.io/badge/Language-Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![UI](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
+[![Design](https://img.shields.io/badge/Design-Material%203-795548?style=flat-square)](https://m3.material.io)
+[![Min SDK](https://img.shields.io/badge/Min%20SDK-24%20(Android%207.0)-informational?style=flat-square)](https://developer.android.com)
+[![Target SDK](https://img.shields.io/badge/Target%20SDK-36-informational?style=flat-square)](https://developer.android.com)
+[![Architecture](https://img.shields.io/badge/Architecture-Clean%20%2F%20Offline--First-blue?style=flat-square)](https://developer.android.com/topic/architecture)
+[![Latest Release](https://img.shields.io/badge/Release-v1.0.0-success?style=flat-square)](https://github.com/varun-min-1302/DocMind-Ai/releases)
 
 ---
 
-## Overview
+## Product Showcase
 
-DocMind AI provides a private, self-contained document repository on your Android device:
+| Home Vault Overview | Category Organization |
+| :---: | :---: |
+| <img src="docs/screenshots/vault_home.png" width="360" alt="DocMind AI Home Vault Overview" /> | <img src="docs/screenshots/vault_categories.png" width="360" alt="Category Organization and Folder Structure" /> |
 
-- **Local Storage**: Documents are copied into app-private storage, isolating them from other apps.
-- **Text Extraction**: On-device OCR processes images and multi-page PDFs page-by-page.
-- **Smart Retrieval**: Combines keyword search (FTS4) with dense semantic search (all-MiniLM-L6-v2 ONNX embeddings).
-- **Document Q&A**: Ask questions about your personal vault with strict citation validation back to source pages.
-- **Vault Security**: Fails-closed authentication using salted PBKDF2-HMAC-SHA256 PIN hashing, biometric authentication, and auto-lock.
-- **Privacy-First AI**: Runs fully offline by default. Optional Cloud Gemini synthesis requires explicit user configuration and Android Keystore protection.
+| Document Ingestion | Vault Documents View |
+| :---: | :---: |
+| <img src="docs/screenshots/vault_add_document.png" width="360" alt="Document Ingestion Options Sheet" /> | <img src="docs/screenshots/vault_documents.png" width="360" alt="Vault Documents List and Sorting" /> |
 
----
+| Hybrid Search Engine | Grounded AI Assistant |
+| :---: | :---: |
+| <img src="docs/screenshots/vault_search.png" width="360" alt="Hybrid Lexical and Semantic Search" /> | <img src="docs/screenshots/vault_ai_assistant.png" width="360" alt="Grounded AI Assistant with Citations" /> |
 
-## Features
+### Security, Indexing & Subsystems
 
-### Private Document Vault
-- **App-Private Storage**: Documents are securely copied to application-internal storage (context.filesDir/documents/), preventing access by third-party applications.
-- **Document Management**: View, favorite, share, rename, categorize, and delete imported documents.
-- **Category Organization**: Group documents by user-defined categories (e.g., Invoices, Identity, Medical, Tax) with automatic document counting.
-- **Document Viewer**: Integrated viewer supporting plain text, structured text, and multi-page PDFs with page navigation.
-
-### OCR & Text Extraction
-- **Image OCR**: Google ML Kit Text Recognition extracts text from camera scans and imported photos.
-- **PDF Extraction**: Android PdfRenderer renders PDF pages individually for page-accurate OCR and text capture.
-- **Page-Aware Chunking**: Text is segmented into bounded, overlapping chunks tagged with document ID, page number, and chunk index.
-- **Accurate Metadata**: Real file size, page count, MIME type, and creation/import dates are recorded from actual files.
-
-### Smart Search
-- **Keyword Search**: SQLite FTS4 virtual table with Porter stemmer tokenization for fast lexical matching.
-- **Semantic Search**: On-device 384-dimensional dense vector embeddings generated via ll-MiniLM-L6-v2 running on ONNX Runtime Mobile.
-- **Hybrid Retrieval**: Merges keyword and semantic results using Reciprocal Rank Fusion (RRF, k=60).
-- **Heuristic Reranking**: Boosts results based on query term coverage, title matching, and document recency.
-
-### AI Assistant & Citations
-- **Local Offline Synthesis**: Formulates grounded answers using retrieved vault chunks without sending data over the network.
-- **Optional Cloud Gemini**: Explicitly configured Google Gemini provider for higher-capacity reasoning when desired.
-- **Bounded Context**: RAG context builder strictly limits chunk inclusion to prevent prompt overflow.
-- **Citation Validation**: Every AI claim is checked against source document chunks; unverified citations are flagged or rejected.
-- **Zero Silent Fallback**: If Cloud AI is unavailable or unconfigured, DocMind never silently routes document text elsewhere.
-
-### Vault Security
-- **PIN Protection**: 4-digit security PIN hashed using salted PBKDF2-HMAC-SHA256 with 100,000 iterations. Plaintext PINs are never stored.
-- **Biometric Authentication**: Fingerprint and Face Unlock support via Android's BiometricPrompt.
-- **Two-Tier Authentication**: Biometric-first with automatic PIN fallback when both mechanisms are enabled.
-- **Auto-Lock Timeout**: Automatically locks the vault after 1, 5, 15, or 30 minutes in the background, or immediately upon leaving the app.
-- **Keystore-Backed Secrets**: User-provided cloud API keys are encrypted with AES-256-GCM using hardware-backed keys in the Android Keystore.
-- **Fail-Closed Design**: No debug bypasses exist; locked state prevents access to documents, search, and assistant navigation.
-
-### Appearance & Personalization
-- **6 Color Palettes**: DocMind (Default Blue), Ocean, Lavender, Forest, Sunset, and Monochrome - all styled to Material 3 Expressive standards.
-- **Theme Modes**: System default, Light mode, and Dark mode.
-- **Dynamic Color**: Supports Android 12+ wallpaper-derived colors (Material You) with an instant toggle.
+| Vault Security & AI Engine | Semantic Indexing & Storage | Diagnostics & Update Checker |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/vault_settings_security.png" height="520" alt="Vault Security, Biometrics, and Local vs Cloud AI switch" /> | <img src="docs/screenshots/vault_settings_indexing.png" height="520" alt="Semantic Vector Indexing and Storage Breakdown" /> | <img src="docs/screenshots/vault_settings_updates.png" height="520" alt="Vault Diagnostics and In-App Update Checker" /> |
 
 ---
 
-## Privacy & Security Model
+## What is DocMind?
 
-DocMind AI is architected with clear boundaries between offline operations and optional cloud services:
+DocMind is a private Android document vault built around one core idea:
+
+**Your documents should be easy to store, understand, and find without giving up control of your personal data.**
+
+- **Import Documents**: Store PDFs, Word documents, text files, and images inside an app-private vault isolated from other apps.
+- **Extract Text Locally**: High-accuracy on-device OCR extracts text from camera scans and multi-page PDFs page-by-page.
+- **Search by Meaning or Keywords**: Combines SQLite FTS4 lexical matching with 384-dimensional dense semantic embeddings (`all-MiniLM-L6-v2` via ONNX Runtime).
+- **Ask Grounded Questions**: Inquire about invoices, agreements, or notes and receive answers synthesized directly from your vault.
+- **Verify Source Citations**: Every AI claim points back to exact source documents, page numbers, and chunk snippets.
+- **Protect Your Vault**: Hardware-backed biometric authentication, salted PBKDF2-HMAC-SHA256 PIN hashing, and auto-lock timeout.
+- **Optionally Use Cloud Gemini**: Connect your personal Google Gemini API key with AES-256 Android Keystore encryption for advanced cloud reasoning — with zero silent fallback.
+
+---
+
+## Feature Overview
+
+| Feature Area | Capabilities | Technology Stack |
+|---|---|---|
+| 🔒 **Private Vault** | App-private storage sandbox, folder/category management, document preview, favorites, sharing, and batch operations. | Android Internal Storage, ContentProvider, SAF |
+| 📝 **On-Device OCR** | Page-by-page optical character recognition from scans and camera captures; bounded, overlapping chunking. | Google ML Kit Text Recognition, Android `PdfRenderer` |
+| 🔎 **Smart Hybrid Search** | Blended lexical BM25/FTS4 + dense semantic retrieval with Reciprocal Rank Fusion (RRF, $k=60$) and heuristic reranking. | SQLite FTS4, ONNX Runtime Mobile (`all-MiniLM-L6-v2`) |
+| 🤖 **AI Assistant** | Local extractive Q&A pipeline running entirely offline; optional Cloud Gemini with user-provided key. | Local Rule-based Synthesis, Google Generative AI SDK |
+| 📚 **Source Citations** | Strict citation validation engine ensuring every statement references a retrieved document chunk. | Bounded Context Builder, Snippet Matcher |
+| 🛡 **Vault Security** | 4-digit PIN (salted PBKDF2-HMAC-SHA256, 100k iterations), BiometricPrompt, background auto-lock (1m/5m/15m/30m). | Android Keystore, `BiometricManager`, `ProcessLifecycleOwner` |
+| 🎨 **Personalization** | 6 Material 3 Expressive color palettes (DocMind Blue, Ocean, Lavender, Forest, Sunset, Monochrome), Dynamic Color, Dark/Light modes. | Jetpack Compose M3, `DynamicTonalPalette`, StateFlow |
+| 📅 **Intelligence & Sorting** | Expiry tracking, storage breakdown analytics, chronological day bucketing, alphabetical A–Z/Z–A sorting, file size tiers. | Room SQLite v4, `DocumentGroupingUtils` |
+
+---
+
+## How DocMind Works
+
+```mermaid
+flowchart LR
+    A[Documents / Images] --> B[OCR & Text Extraction]
+    B --> C[Page-Aware Chunks]
+    C --> D[FTS4 Lexical Index]
+    C --> E[MiniLM Vector Embeddings]
+    D --> F[Hybrid Retrieval Engine]
+    E --> F
+    F --> G[Reciprocal Rank Fusion + Reranking]
+    G --> H[Bounded RAG Context]
+    H --> I[AI Provider: Local or Cloud]
+    I --> J[Citation Validation]
+    J --> K[Grounded Answer + Source Badges]
+```
+
+### Retrieval & Ingestion Pipeline
+1. **Ingestion & OCR**: Files imported into DocMind are copied into app-private storage (`filesDir/documents/`). If the document is an image or PDF, Google ML Kit and Android's `PdfRenderer` extract text page by page.
+2. **Chunking**: Extracted text is split into bounded chunks (max 500 characters with 100-character overlap) preserving document ID and page index.
+3. **Dual Indexing**:
+   - **Lexical**: Stored in a Room SQLite `documents_fts` FTS4 virtual table with Porter stemmer tokenization.
+   - **Semantic**: Embedded into 384-dimensional dense vectors using `all-MiniLM-L6-v2` executed via ONNX Runtime Mobile.
+4. **Hybrid Retrieval**: Queries execute parallel FTS4 and cosine similarity searches. Results are merged via Reciprocal Rank Fusion ($RRF(d) = \sum \frac{1}{60 + r_i}$) and reranked using lexical coverage and recency weighting.
+5. **Grounded Synthesis**: Retrieved chunks are injected into a token-bounded RAG context window. The active AI provider produces a response that is verified against source chunks before display.
+
+---
+
+## Privacy & Security Architecture
+
+DocMind is designed from the ground up to respect user privacy:
 
 | Dimension | Local Mode (Default) | Cloud Mode (Optional) |
 |---|---|---|
 | **Document Storage** | On-device app-private storage | Never uploaded |
-| **OCR & Chunking** | On-device (ML Kit + Android PdfRenderer) | Never uploaded |
-| **Embedding Generation** | On-device (ll-MiniLM-L6-v2 ONNX) | Never uploaded |
-| **Vector Search** | On-device SQLite + cosine similarity | Never uploaded |
-| **Answer Synthesis** | On-device rule-based synthesis | Bounded context sent to Gemini |
-| **Network Access** | Zero network calls | HTTPS to Gemini API endpoint only |
-| **API Key Storage** | N/A | AES-256-GCM via Android Keystore |
+| **OCR & Text Extraction** | On-device (ML Kit + `PdfRenderer`) | Never uploaded |
+| **Embedding Generation** | On-device (`all-MiniLM-L6-v2` ONNX) | Never uploaded |
+| **Lexical & Semantic Search** | On-device SQLite FTS4 + vector math | Never uploaded |
+| **Answer Synthesis** | On-device rule-based synthesis | Bounded context sent to Gemini API |
+| **Network Access** | Zero network calls | HTTPS to Google Gemini API only |
+| **API Key Storage** | N/A | AES-256-GCM encrypted in Android Keystore |
 
-> **Important Notes on Data Protection:**
-> - DocMind stores documents in Android's app-private internal storage sandbox. While protected from other apps by the OS, documents are not encrypted individually at rest on filesystem level.
-> - Full encryption at rest via SQLCipher is planned for a future release (see Roadmap).
-> - There is **no silent fallback** from local to cloud: if Cloud AI is selected but fails (e.g., no network, missing key), DocMind reports the failure rather than silently redirecting data.
+> [!IMPORTANT]
+> - **Zero Silent Fallback**: If Cloud AI is selected but fails (e.g. no internet connection or missing API key), DocMind never silently sends data elsewhere or degrades without informing the user.
+> - **Zero Telemetry**: DocMind contains no third-party analytics, telemetry SDKs, or advertising libraries.
 
 ---
 
 ## Installing DocMind
 
-DocMind APKs are distributed directly through GitHub Releases for testing.
+Pre-built APKs are distributed directly through **GitHub Releases**.
 
 ### Steps for Testers
-
-1. Navigate to the project's **GitHub Releases** page.
-2. Select the latest release (e.g., 0.1.0).
-3. Under **Assets**, download DocMind-v0.1.0.apk (or pp-debug.apk).
-4. Open the downloaded file on your Android device running **Android 7.0 (Nougat, API 24)** or higher.
-5. If Android displays a prompt to allow installation from unknown sources, enable permission for your browser or file manager.
-6. Open DocMind AI from your app drawer.
-7. Configure your desired PIN, biometric, and appearance settings under **Settings & Vault**.
+1. Navigate to the project's [GitHub Releases](https://github.com/varun-min-1302/DocMind-Ai/releases) page.
+2. Download the latest `DocMind-v1.0.0.apk`.
+3. Open the downloaded APK on your Android device running **Android 7.0 (API 24)** or higher.
+4. When prompted by Android, allow installation from unknown sources for your browser or file manager.
+5. Launch **DocMind AI** from your home screen.
 
 ---
 
-## Updating DocMind
+## In-App Update Mechanism
 
-When a newer version is published:
-
-1. Download the new release APK from GitHub Releases.
-2. Install it directly over the existing DocMind installation.
-
-**Update Safety:**
-- Updates preserve your documents, categories, and chat history provided the APK is signed with the same key, shares the same application ID (`com.aistudio.docmindai.vxrqpt`), and uses a higher `versionCode`.
-- DocMind uses sequential Room database migrations (MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4). Data is never dropped during standard upgrades.
+DocMind features a built-in, lightweight update checker:
+- **Automatic Check**: Checks the GitHub Releases API once every 24 hours in the background. Completely offline-safe and non-blocking.
+- **In-App Notification**: Displays an `UpdateBanner` on the home vault screen when a newer release is published on GitHub.
+- **Release Details**: Tapping **View update** presents the changelog and provides an **Update now** button that opens the verified GitHub APK download link in your browser.
+- **Manual Check**: You can check anytime under **Settings & Vault -> About DocMind AI -> Check for updates**.
+- **Dismissal Memory**: Dismissing an update notification silences it for that version tag while still notifying you if a newer version is released later.
 
 ---
 
-## GitHub Release Format
-
-Releases follow semantic versioning:
-
-`
-v0.1.0
-v0.1.1
-v0.2.0
-`
-
-Release assets:
-`
-DocMind-v0.1.0.apk
-`
-
-Release notes follow the standard changelog structure:
-`markdown
-## What's Changed
-### Added
-- Feature description
-### Changed
-- Refinement description
-### Fixed
-- Bug fix description
-### Security
-- Security improvement description
-### Known Issues
-- Documented edge cases or limitations
-`
-
----
-
-## Development Setup
+## Development & Build Setup
 
 ### Prerequisites
 - **Android Studio**: Ladybug (2024.2+) or newer recommended
-- **Android SDK**: API Level 36 (compileSdk = 36, 	argetSdk = 36, minSdk = 24)
+- **Android SDK**: API Level 36 (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 24`)
 - **JDK**: Java 17 or Java 21 compatible with Android Gradle Plugin 9.1+
 - **Physical Device or Emulator**: Android 7.0+ (API 24+)
 
-### Getting Started
+### Building from Source
 
-1. Clone the repository:
-   `ash
-   git clone <YOUR_GITHUB_REPOSITORY_URL>
-   cd docmind-ai-phase1-2
-   `
+```bash
+# Clone the repository
+git clone https://github.com/varun-min-1302/DocMind-Ai.git
+cd DocMind-Ai
 
-2. Open the folder in Android Studio.
-3. Allow Gradle to synchronize dependencies.
-4. Connect an Android device with USB debugging enabled, or start an emulator.
-5. Run the pp configuration (Shift + F10 or the Run button).
-
-> **Note on API Keys:** You do **not** need an API key or .env file to build, run, or test DocMind. Local offline document intelligence works entirely out of the box. If you wish to test Cloud Gemini, enter your key inside the app under **Settings -> AI & Privacy**.
-
----
-
-## Build Commands
-
-DocMind uses the standard Gradle wrapper (./gradlew on Linux/macOS, .\gradlew on Windows):
-
-`ash
-# Run all unit and Robolectric tests
-./gradlew test
-
-# Run Android lint checks
-./gradlew lint
+# Run the complete test suite (268+ tests)
+./gradlew testDebugUnitTest
 
 # Build debug APK
 ./gradlew assembleDebug
@@ -186,29 +165,13 @@ DocMind uses the standard Gradle wrapper (./gradlew on Linux/macOS, .\gradlew on
 # Build release APK
 ./gradlew assembleRelease
 # Output: app/build/outputs/apk/release/app-release-unsigned.apk
-# (or app-release.apk if signing environment variables are configured)
-`
-
-### Release Signing Configuration
-
-To build a signed release APK for distribution, set the following environment variables:
-
-`ash
-export KEYSTORE_PATH="/path/to/your-release-key.jks"
-export STORE_PASSWORD="your-keystore-password"
-export KEY_ALIAS="your-key-alias"
-export KEY_PASSWORD="your-key-password"
-
-./gradlew assembleRelease
-`
-
-If these environment variables are not set, Gradle builds pp-release-unsigned.apk, which can be signed manually using Android SDK pksigner.
+```
 
 ---
 
-## Project Architecture
+## Project Structure
 
-`
+```
 com.example/
 ├── MainActivity.kt               # Single activity entry point with edge-to-edge & theme wiring
 ├── data/
@@ -225,130 +188,50 @@ com.example/
 │   ├── security/                 # SecurityManager (PBKDF2 PIN hashing, BiometricPrompt, VaultAuthState)
 │   │                             # SecureApiKeyStorage (Android Keystore AES-256-GCM)
 │   ├── storage/                  # StorageUtils (breakdown of vault, database, cache, models)
+│   ├── update/                   # SemVer parser, GitHubReleaseClient, UpdateRepository, models
 │   └── work/                     # EmbeddingIndexWorker (background WorkManager chunk embedding)
 ├── domain/
 │   ├── model/                    # Domain models (DocumentItem, CategoryItem, ChatMessage, AttentionItem)
 │   └── repository/               # Interfaces for DocumentRepository, ChatRepository
-├── presentation/
-│   ├── assistant/                # AI Chat assistant screen & ViewModel
-│   ├── categories/               # Category management screen
-│   ├── documents/                # Chronological Files-by-Google style documents list
-│   ├── expiry/                   # Document expiry alerts screen
-│   ├── home/                     # Vault overview, quick actions, attention cards, categories
-│   ├── navigation/               # NavGraph (Screen routing, bottom navigation bar, lock screen gate)
-│   ├── scanner/                  # Camera scan & document import flow
-│   ├── search/                   # Hybrid search screen with instant query & filters
-│   ├── security/                 # LockScreen (VaultAuthState-driven authentication UI)
-│   ├── settings/                 # SettingsScreen (Vault security, appearance, AI provider, diagnostics)
-│   └── viewer/                   # Document viewer screen & text display
-└── ui/theme/
-    ├── Color.kt                  # Base color definitions for all 6 M3 palettes
-    ├── Palettes.kt               # Light and Dark ColorScheme definitions & swatch helper
-    ├── Theme.kt                  # DocMindTheme root composable with dynamic color & system bars
-    ├── Type.kt                   # Typography definitions
-    ├── Shape.kt                  # Shape tokens
-    └── Spacing.kt                # CompositionLocal spacing tokens
-`
-
----
-
-## Search & AI Architecture
-
-`
-User Query
-    │
-    ├──► [FTS4 Keyword Search] ──────────► Top-K BM25 Ranked Chunks ──┐
-    │                                                                  │
-    └──► [all-MiniLM-L6-v2 ONNX Engine] ─► Dense Vector Similarity ───┴──► [Reciprocal Rank Fusion (RRF)]
-                                                                               │
-                                                                               ▼
-                                                                   [Heuristic Reranking]
-                                                                   (title, overlap, recency)
-                                                                               │
-                                                                               ▼
-                                                                   [Bounded RAG Context]
-                                                                               │
-                                                                               ▼
-                                                                   [AI Synthesis Provider]
-                                                                   (Local Offline or Gemini)
-                                                                               │
-                                                                               ▼
-                                                                   [Citation Validation]
-                                                                               │
-                                                                               ▼
-                                                                      Verified Response
-`
-
----
-
-## Data Integrity Principle
-
-DocMind AI adheres to a strict real-data standard:
-
-- **No Demo Documents**: The production application ships with zero mock, seed, or placeholder documents.
-- **Real Metadata**: All file sizes, timestamps, and page counts reflect genuine file properties.
-- **Isolated Test Fixtures**: Synthetic test data, test documents, and mock embeddings exist strictly within pp/src/test/ and are never packaged into application releases.
-
----
-
-## Testing
-
-The project maintains comprehensive automated test coverage across all subsystems:
-
-`ash
-./gradlew test
-`
-
-**244 automated unit, Robolectric, and benchmark tests** verify:
-
-| Test Area | Key Coverage |
-|---|---|
-| **Database Migrations** | MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4 schema evolution & data preservation |
-| **Lexical Search** | SQLite FTS4 virtual table sync, prefix queries, Porter stemming |
-| **Embeddings & ONNX** | WordPieceTokenizer, OnnxEmbeddingEngine, token truncation, vector normalization |
-| **Hybrid Retrieval** | Reciprocal Rank Fusion (k=60), tie-breaking, score combination |
-| **Reranking & Calibration** | Heuristic reranker ablation channels, regression tests, latency benchmarks |
-| **RAG & Citations** | Bounded context construction, strict citation validator, quote matching |
-| **Security & Auth** | Salted PBKDF2 PIN verification, lock-on-leave, auto-lock timeout, retry flow |
-| **Keystore Storage** | SecureApiKeyStorage encryption, persistence, and key rotation |
-| **AI Privacy** | Zero-silent-cloud-fallback enforcement, explicit provider selection |
-| **Background Indexing** | EmbeddingIndexWorker WorkManager execution, chunk batching |
-| **Theme System** | 19 preference scenarios, cross-instance synchronization, dynamic color overrides |
-
----
-
-## Known Limitations
-
-- **Storage-Level Encryption**: Documents are protected by the Android sandbox rather than full filesystem-level or database-level encryption (e.g., SQLCipher).
-- **Background Indexing Variation**: On some heavily customized Android skins (e.g., aggressive battery savers), WorkManager background embedding generation may be deferred until the device is charging.
-- **Large Vault Scaling**: Embedding similarity searches are currently computed in-memory across candidate chunks. Extremely large document collections (10,000+ chunks) may experience higher retrieval latency on low-end hardware.
-- **Cloud AI Rate Limits**: When Cloud Gemini is enabled, usage is subject to the quotas and rate limits of the user's Google Gemini API key.
+└── presentation/
+    ├── assistant/                # AI Chat assistant screen & ViewModel
+    ├── categories/               # Category management screen
+    ├── components/               # UpdateBanner, UpdateDetailsDialog, shared UI components
+    ├── documents/                # Chronological & sorted Files-by-Google style documents list
+    ├── expiry/                   # Document expiry alerts screen
+    ├── home/                     # Vault overview, quick actions, attention cards, categories
+    ├── navigation/               # NavGraph (Screen routing, bottom navigation bar, lock screen gate)
+    ├── scanner/                  # Camera scan & document import flow
+    ├── search/                   # Hybrid search screen with instant query & filters
+    ├── security/                 # LockScreen (VaultAuthState-driven authentication UI)
+    ├── settings/                 # SettingsScreen (Vault security, appearance, AI provider, update checker)
+    └── viewer/                   # Document viewer screen & text display
+```
 
 ---
 
 ## Roadmap
 
-- [ ] **SQLCipher Integration**: Transparent encryption at rest for the Room database and chunk tables.
-- [ ] **Encrypted Backup & Export**: Password-protected vault backup and restore.
-- [ ] **Expanded File Support**: Direct import for OpenDocument Text (.odt) and rich text (.rtf).
-- [ ] **HNSW Vector Indexing**: High-dimensional vector indexing for sub-millisecond retrieval on large vaults.
-- [ ] **GitHub Actions CI/CD**: Automated release build and asset uploading on release tags.
-
----
-
-## License
-
-A software license decision for this project is currently pending.
+- [x] Phase 1 & 2: Local Document Vault, Categories, Multi-page PDF viewer
+- [x] Phase 3: Room Database v4, SQLite FTS4, ONNX MiniLM Embeddings, Hybrid RRF Search, Grounded Citations
+- [x] Phase 4: Material 3 Expressive UI, Vault Storage Intelligence, Biometric/PIN Hardening, 6 Color Themes
+- [x] Phase 5: Standalone GitHub Repository, In-App GitHub Release Update Checker, Document Sorting Engine
+- [ ] Phase 6: Full Database Encryption at Rest via SQLCipher
+- [ ] Phase 7: Local Small Language Model (SLM) on-device synthesis via MediaPipe / ExecuTorch
 
 ---
 
 ## Contributing
 
-1. Fork or branch from main.
-2. Make your focused modifications.
-3. Ensure all tests and lint checks pass cleanly:
-   `ash
-   ./gradlew test
-   ./gradlew lint
-   `
-4. Submit a Pull Request with a clear description of the change.
+Contributions are welcome! If you find a bug or have a suggestion:
+1. Fork the repository.
+2. Create a descriptive feature branch (`git checkout -b feature/my-feature`).
+3. Commit your changes with clear messages (`git commit -m "feat: add my feature"`).
+4. Verify all tests pass (`./gradlew testDebugUnitTest`).
+5. Open a Pull Request on GitHub.
+
+---
+
+## License
+
+This project is distributed under the Apache License, Version 2.0. See [LICENSE](LICENSE) for details.

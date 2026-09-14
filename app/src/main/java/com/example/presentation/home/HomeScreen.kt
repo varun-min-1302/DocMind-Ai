@@ -1,5 +1,6 @@
 package com.example.presentation.home
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -7,6 +8,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import com.example.data.update.UpdateState
+import com.example.presentation.components.UpdateBanner
+import com.example.presentation.components.UpdateDetailsDialog
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -115,11 +119,21 @@ fun HomeScreen(
     val isProcessing by viewModel.isProcessing.collectAsState()
     val processingStatus by viewModel.processingStatus.collectAsState()
     val attentionItems by viewModel.attentionItems.collectAsState()
+    val updateState by viewModel.updateState.collectAsState()
+    val isUpdateBannerVisible by viewModel.isUpdateBannerVisible.collectAsState()
 
     var showAddBottomSheet by remember { mutableStateOf(false) }
+    var showUpdateDetailsDialog by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    fun openUpdateUrl(url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
 
     // SAF Multi-Document Picker
     val docPickerLauncher = rememberLauncherForActivityResult(
@@ -242,6 +256,18 @@ fun HomeScreen(
                 .padding(innerPadding),
             contentPadding = PaddingValues(bottom = 88.dp)
         ) {
+            // Update Banner (shown when update is available and not dismissed)
+            if (isUpdateBannerVisible && updateState is UpdateState.UpdateAvailable) {
+                val info = (updateState as UpdateState.UpdateAvailable).info
+                item(key = "update_banner") {
+                    UpdateBanner(
+                        info = info,
+                        onViewUpdate = { showUpdateDetailsDialog = true },
+                        onDismiss = { viewModel.dismissUpdate(info.release.tagName) }
+                    )
+                }
+            }
+
             // 1. Search Bar Card
             item {
                 Surface(
@@ -670,6 +696,22 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
+    }
+
+    if (showUpdateDetailsDialog && updateState is UpdateState.UpdateAvailable) {
+        val info = (updateState as UpdateState.UpdateAvailable).info
+        UpdateDetailsDialog(
+            info = info,
+            onUpdateNow = {
+                showUpdateDetailsDialog = false
+                val downloadUrl = info.apkAsset?.downloadUrl ?: info.release.htmlUrl
+                openUpdateUrl(downloadUrl)
+            },
+            onDismiss = {
+                showUpdateDetailsDialog = false
+                viewModel.dismissUpdate(info.release.tagName)
+            }
+        )
     }
 }
 

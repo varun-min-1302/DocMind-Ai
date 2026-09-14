@@ -21,3 +21,5 @@ local.properties
 *.jks
 *.keystore
 debug.keystore
+*.apk
+release_output/
