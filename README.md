@@ -21,15 +21,15 @@ An Android-first private document vault with on-device OCR, semantic search, gro
 
 | Swiss Archival · Light Vault | Swiss Archival · Dark Vault |
 | :---: | :---: |
-| <img src="docs/screenshots/vault_home.png" width="360" alt="DocMind AI Home Vault Light Mode" /> | <img src="docs/screenshots/vault_home_dark.png" width="360" alt="DocMind AI Home Vault Dark Mode" /> |
+| <img src="docs/screenshots/vault_home.png" width="340" alt="DocMind AI Home Vault Light Mode" /> | <img src="docs/screenshots/vault_home_dark.png" width="340" alt="DocMind AI Home Vault Dark Mode" /> |
 
 | Documents Archive | Hybrid Search Vault | Grounded AI Assistant |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/vault_documents.png" width="280" alt="DocMind Documents Archive with Liquid Glass Nav" /> | <img src="docs/screenshots/vault_search.png" width="280" alt="Hybrid Lexical and Semantic Search" /> | <img src="docs/screenshots/vault_ai_assistant.png" width="280" alt="Ask Vault Grounded AI Assistant" /> |
+| <img src="docs/screenshots/vault_documents.png" width="260" alt="DocMind Documents Archive with Liquid Glass Nav" /> | <img src="docs/screenshots/vault_search.png" width="260" alt="Hybrid Lexical and Semantic Search" /> | <img src="docs/screenshots/vault_ai_assistant.png" width="260" alt="Ask Vault Grounded AI Assistant" /> |
 
 | Collections & Folders | Vault Security & Appearance |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/vault_categories.png" width="280" alt="Archival Collections and Categories" /> | <img src="docs/screenshots/vault_settings_security.png" width="280" alt="Vault Security, Biometrics, and Swiss Themes" /> 
+| :---: | :---: |
+| <img src="docs/screenshots/vault_categories.png" width="340" alt="Archival Collections and Categories" /> | <img src="docs/screenshots/vault_settings_security.png" width="340" alt="Vault Security, Biometrics, and Swiss Themes" /> |
 
 ---
 
