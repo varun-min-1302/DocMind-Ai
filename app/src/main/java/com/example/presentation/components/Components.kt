@@ -50,6 +50,11 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.StarBorder
 import android.graphics.Bitmap
@@ -100,6 +105,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.local.entity.ChatMessageCitationEntity
 import com.example.domain.model.DocumentItem
 import com.example.domain.model.RagChunkMatch
+import com.example.ui.theme.SwissArchival
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -183,38 +189,36 @@ fun DocumentListItem(
     isSelectionMode: Boolean = false,
     onLongClick: (() -> Unit)? = null
 ) {
-    val dateFormat = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
-    val dateStr = dateFormat.format(Date(document.modifiedAt))
-
-    val backgroundColor = if (isSelected) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+    val swiss = SwissArchival.palette
+    val dateFormat = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
+    val dateStr = remember(document.modifiedAt) {
+        dateFormat.format(Date(document.modifiedAt)).uppercase(Locale.getDefault())
     }
 
-    val borderStroke = if (isSelected) {
-        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-    } else null
+    val backgroundColor = if (isSelected) swiss.accentSubtle else swiss.paper
+    val borderStroke = BorderStroke(
+        if (isSelected) 1.3.dp else SwissArchival.HairlineWidth,
+        if (isSelected) swiss.accent else swiss.hairline
+    )
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 3.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(SwissArchival.SmallCardShape)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
             .testTag("document_list_item_${document.id}"),
-        shape = RoundedCornerShape(12.dp),
+        shape = SwissArchival.SmallCardShape,
         color = backgroundColor,
-        border = borderStroke,
-        tonalElevation = if (isSelected) 3.dp else 1.dp
+        border = borderStroke
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = if (isSelectionMode) 8.dp else 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = if (isSelectionMode) 8.dp else 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isSelectionMode) {
@@ -225,40 +229,56 @@ fun DocumentListItem(
                         .size(36.dp)
                         .testTag("selection_checkbox_${document.id}"),
                     colors = CheckboxDefaults.colors(
-                        checkedColor = MaterialTheme.colorScheme.primary,
-                        uncheckedColor = MaterialTheme.colorScheme.outline
+                        checkedColor = swiss.accent,
+                        uncheckedColor = swiss.inkMuted
                     )
                 )
                 Spacer(modifier = Modifier.width(6.dp))
             }
 
-            DocumentTypeIcon(mimeType = document.mimeType, modifier = Modifier.size(40.dp))
+            Box(
+                modifier = Modifier
+                    .size(width = 36.dp, height = 46.dp)
+                    .clip(SwissArchival.MiniCoverShape)
+                    .background(swiss.paperSubtle)
+                    .border(0.75.dp, swiss.hairline, SwissArchival.MiniCoverShape)
+                    .padding(2.dp)
+            ) {
+                DocumentThumbnailView(
+                    fileUri = document.fileUri,
+                    mimeType = document.mimeType,
+                    modifier = Modifier.fillMaxSize(),
+                    cornerRadius = 3.dp
+                )
+            }
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = document.name,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        color = swiss.ink
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "${document.categoryName} • ${document.formattedSize} • $dateStr",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "${document.categoryName.uppercase(Locale.getDefault())} · ${document.formattedSize} · $dateStr",
+                        style = SwissArchival.monoLabel(
+                            color = swiss.inkMuted,
+                            fontSizeSp = 10f,
+                            letterSpacingSp = 0.2f
+                        ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -266,28 +286,32 @@ fun DocumentListItem(
 
                     if (document.isExpiringSoon || document.isExpired) {
                         Surface(
-                            color = if (document.isExpired) MaterialTheme.colorScheme.errorContainer
-                            else MaterialTheme.colorScheme.tertiaryContainer,
+                            color = if (document.isExpired) swiss.dangerSubtle else swiss.accentSubtle,
+                            border = BorderStroke(0.75.dp, if (document.isExpired) swiss.danger else swiss.accentBorder),
                             shape = RoundedCornerShape(4.dp)
                         ) {
                             Text(
-                                text = if (document.isExpired) "Expired" else "Expires soon",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                                color = if (document.isExpired) MaterialTheme.colorScheme.onErrorContainer
-                                else MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                fontWeight = FontWeight.Bold
+                                text = if (document.isExpired) "EXPIRED" else "EXPIRING",
+                                style = SwissArchival.monoLabel(
+                                    color = if (document.isExpired) swiss.danger else swiss.accent,
+                                    fontSizeSp = 8.5f,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                             )
                         }
                     }
                 }
 
                 if (document.tags.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = document.tags.take(3).joinToString(" ") { "#$it" },
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                        text = document.tags.take(3).joinToString("  ") { "#$it" },
+                        style = SwissArchival.monoLabel(
+                            color = swiss.accent,
+                            fontSizeSp = 10f,
+                            letterSpacingSp = 0.1f
+                        ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -295,22 +319,19 @@ fun DocumentListItem(
             }
 
             if (!isSelectionMode) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(0.dp)
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     if (onShareClick != null) {
                         IconButton(
                             onClick = onShareClick,
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(34.dp)
                                 .testTag("share_button_${document.id}")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Share,
                                 contentDescription = "Share document",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
+                                tint = swiss.inkSecondary,
+                                modifier = Modifier.size(17.dp)
                             )
                         }
                     }
@@ -318,14 +339,14 @@ fun DocumentListItem(
                     IconButton(
                         onClick = onFavoriteToggle,
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(34.dp)
                             .testTag("favorite_button_${document.id}")
                     ) {
                         Icon(
                             imageVector = if (document.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                             contentDescription = if (document.isFavorite) "Remove from favorites" else "Add to favorites",
-                            tint = if (document.isFavorite) Color(0xFFF59E0B) else MaterialTheme.colorScheme.outline,
-                            modifier = Modifier.size(19.dp)
+                            tint = if (document.isFavorite) swiss.accent else swiss.inkMuted,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
 
@@ -333,14 +354,14 @@ fun DocumentListItem(
                         IconButton(
                             onClick = onMoreClick,
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(34.dp)
                                 .testTag("more_button_${document.id}")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
                                 contentDescription = "More actions",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(19.dp)
+                                tint = swiss.inkSecondary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -362,29 +383,25 @@ fun DocumentGridCard(
     isSelectionMode: Boolean = false,
     onLongClick: (() -> Unit)? = null
 ) {
-    val backgroundColor = if (isSelected) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-    }
-
-    val borderStroke = if (isSelected) {
-        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-    } else null
+    val swiss = SwissArchival.palette
+    val backgroundColor = if (isSelected) swiss.accentSubtle else swiss.paper
+    val borderStroke = BorderStroke(
+        if (isSelected) 1.3.dp else SwissArchival.HairlineWidth,
+        if (isSelected) swiss.accent else swiss.hairline
+    )
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(SwissArchival.CardShape)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
             .testTag("document_grid_item_${document.id}"),
-        shape = RoundedCornerShape(16.dp),
+        shape = SwissArchival.CardShape,
         color = backgroundColor,
-        border = borderStroke,
-        tonalElevation = if (isSelected) 3.dp else 1.dp
+        border = borderStroke
     ) {
         Column(
             modifier = Modifier
@@ -394,44 +411,59 @@ fun DocumentGridCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                DocumentTypeIcon(mimeType = document.mimeType, modifier = Modifier.size(38.dp))
+                Box(
+                    modifier = Modifier
+                        .size(width = 48.dp, height = 64.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(swiss.paperSubtle)
+                        .border(0.75.dp, swiss.hairline, RoundedCornerShape(6.dp))
+                        .padding(3.dp)
+                ) {
+                    DocumentThumbnailView(
+                        fileUri = document.fileUri,
+                        mimeType = document.mimeType,
+                        modifier = Modifier.fillMaxSize(),
+                        cornerRadius = 4.dp
+                    )
+                }
+
                 if (isSelectionMode) {
                     Checkbox(
                         checked = isSelected,
                         onCheckedChange = { onClick() },
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(32.dp)
                             .testTag("selection_checkbox_grid_${document.id}"),
                         colors = CheckboxDefaults.colors(
-                            checkedColor = MaterialTheme.colorScheme.primary,
-                            uncheckedColor = MaterialTheme.colorScheme.outline
+                            checkedColor = swiss.accent,
+                            uncheckedColor = swiss.inkMuted
                         )
                     )
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(
                             onClick = onFavoriteToggle,
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
                                 imageVector = if (document.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                                 contentDescription = "Favorite",
-                                tint = if (document.isFavorite) Color(0xFFF59E0B) else MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.size(20.dp)
+                                tint = if (document.isFavorite) swiss.accent else swiss.inkMuted,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                         if (onMoreClick != null) {
                             IconButton(
                                 onClick = onMoreClick,
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.MoreVert,
                                     contentDescription = "More actions",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
+                                    tint = swiss.inkSecondary,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -443,59 +475,42 @@ fun DocumentGridCard(
 
             Text(
                 text = document.name,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    color = swiss.ink
+                ),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(4.dp)
-                ) {
-                    Text(
-                        text = document.categoryName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                    )
-                }
-
-                Text(
-                    text = "•",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
-                )
-
-                Text(
-                    text = document.formattedSize,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
-                )
-            }
+            Text(
+                text = "${document.categoryName.uppercase(Locale.getDefault())} · ${document.formattedSize}",
+                style = SwissArchival.monoLabel(
+                    color = swiss.inkMuted,
+                    fontSizeSp = 9.5f,
+                    letterSpacingSp = 0.2f
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
 
             if (document.isExpiringSoon || document.isExpired) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Surface(
-                    color = if (document.isExpired) MaterialTheme.colorScheme.errorContainer
-                    else MaterialTheme.colorScheme.tertiaryContainer,
+                    color = if (document.isExpired) swiss.dangerSubtle else swiss.accentSubtle,
+                    border = BorderStroke(0.75.dp, if (document.isExpired) swiss.danger else swiss.accentBorder),
                     shape = RoundedCornerShape(4.dp)
                 ) {
                     Text(
-                        text = if (document.isExpired) "Expired" else "Expires soon",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (document.isExpired) MaterialTheme.colorScheme.onErrorContainer
-                        else MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                        fontWeight = FontWeight.Bold
+                        text = if (document.isExpired) "EXPIRED" else "EXPIRING",
+                        style = SwissArchival.monoLabel(
+                            color = if (document.isExpired) swiss.danger else swiss.accent,
+                            fontSizeSp = 8.5f,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                     )
                 }
             }
@@ -617,15 +632,15 @@ fun SourceReferenceCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    OutlinedCard(
+    val swiss = SwissArchival.palette
+    Surface(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .testTag("source_card_${source.documentId}"),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+        shape = SwissArchival.SmallCardShape,
+        color = swiss.paper,
+        border = BorderStroke(SwissArchival.HairlineWidth, swiss.hairline)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
@@ -633,46 +648,41 @@ fun SourceReferenceCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Surface(
+                    color = swiss.accentSubtle,
+                    border = BorderStroke(0.75.dp, swiss.accentBorder),
+                    shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Description,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
                     Text(
-                        text = source.documentTitle,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        text = "SOURCE: ${source.documentTitle} · P.${source.pageNumber}",
+                        style = SwissArchival.monoLabel(
+                            color = swiss.accent,
+                            fontSizeSp = 9.5f,
+                            fontWeight = FontWeight.Bold
+                        ),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
 
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(4.dp)
-                ) {
-                    Text(
-                        text = "Page ${source.pageNumber}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = swiss.inkMuted
+                )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = source.chunkText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = swiss.inkSecondary,
+                    lineHeight = 17.sp
+                ),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -686,16 +696,15 @@ fun CitationReferenceCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    val swiss = SwissArchival.palette
+    Surface(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .testTag("citation_reference_${citation.id}"),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = SwissArchival.SmallCardShape,
+        color = swiss.paper,
+        border = BorderStroke(SwissArchival.HairlineWidth, swiss.hairline)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
@@ -703,58 +712,48 @@ fun CitationReferenceCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Surface(
+                    color = swiss.accentSubtle,
+                    border = BorderStroke(0.75.dp, swiss.accentBorder),
+                    shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = RoundedCornerShape(4.dp)
-                    ) {
-                        Text(
-                            text = "Source ${citation.sourceIndex}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
                     Text(
-                        text = citation.documentName,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        text = "SOURCE ${citation.sourceIndex}: ${citation.documentName} · P.${citation.pageNumber}",
+                        style = SwissArchival.monoLabel(
+                            color = swiss.accent,
+                            fontSizeSp = 9.5f,
+                            fontWeight = FontWeight.Bold
+                        ),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
 
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(4.dp)
-                ) {
-                    Text(
-                        text = "Page ${citation.pageNumber}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = swiss.inkMuted
+                )
             }
 
             if (citation.snippetText.isNotBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                    shape = RoundedCornerShape(6.dp),
+                    color = swiss.paperSubtle,
+                    border = BorderStroke(0.75.dp, swiss.hairlineSubtle),
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = citation.snippetText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(8.dp),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = swiss.inkSecondary,
+                            lineHeight = 17.sp
+                        ),
+                        modifier = Modifier.padding(9.dp),
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -773,89 +772,105 @@ fun AiMessageBubble(
     onSourceClick: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val swiss = SwissArchival.palette
     val isUser = role.equals("user", ignoreCase = true)
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
+            .padding(horizontal = 18.dp, vertical = 6.dp),
+        horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
     ) {
-        if (!isUser) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.AutoAwesome,
-                    contentDescription = "AI Assistant",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-        }
-
-        Column(
-            modifier = Modifier.widthIn(max = 320.dp),
-            horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
-        ) {
+        if (isUser) {
             Surface(
+                modifier = Modifier.widthIn(max = 310.dp),
                 shape = RoundedCornerShape(
                     topStart = 16.dp,
                     topEnd = 16.dp,
-                    bottomStart = if (isUser) 16.dp else 4.dp,
-                    bottomEnd = if (isUser) 4.dp else 16.dp
+                    bottomStart = 16.dp,
+                    bottomEnd = 4.dp
                 ),
-                color = if (isUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = if (isUser) 0.dp else 2.dp
+                color = swiss.ink
             ) {
                 Text(
                     text = content,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (isUser) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = swiss.canvas,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)
                 )
             }
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = SwissArchival.CardShape,
+                color = swiss.paper,
+                border = BorderStroke(SwissArchival.HairlineWidth, swiss.hairline)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(swiss.accent)
+                        )
+                        Text(
+                            text = "VAULT ANSWER",
+                            style = SwissArchival.monoLabel(
+                                color = swiss.inkMuted,
+                                fontSizeSp = 9.5f,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
 
-            if (citations.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Sources referenced:",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                citations.forEach { citation ->
-                    CitationReferenceCard(
-                        citation = citation,
-                        onClick = { onSourceClick(citation.documentId) },
-                        modifier = Modifier.padding(bottom = 6.dp)
+                    Text(
+                        text = content,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = swiss.ink,
+                            lineHeight = 20.sp
+                        )
                     )
-                }
-            } else if (sources.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Sources referenced:",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                sources.forEach { source ->
-                    SourceReferenceCard(
-                        source = source,
-                        onClick = { onSourceClick(source.documentId) },
-                        modifier = Modifier.padding(bottom = 6.dp)
-                    )
+
+                    if (citations.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        citations.forEach { citation ->
+                            CitationReferenceCard(
+                                citation = citation,
+                                onClick = { onSourceClick(citation.documentId) },
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+                        }
+                    } else if (sources.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        sources.forEach { source ->
+                            SourceReferenceCard(
+                                source = source,
+                                onClick = { onSourceClick(source.documentId) },
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+enum class EmptyStateIllustration {
+    DOCUMENTS,
+    CATEGORY,
+    SEARCH,
+    FAVORITES,
+    EXPIRING,
+    ARCHIVED,
+    CUSTOM
 }
 
 @Composable
@@ -865,37 +880,137 @@ fun EmptyState(
     modifier: Modifier = Modifier,
     actionButtonText: String? = null,
     onActionClick: (() -> Unit)? = null,
-    icon: ImageVector = Icons.Default.Folder
+    icon: ImageVector = Icons.Default.Folder,
+    illustration: EmptyStateIllustration? = null
 ) {
+    val effectiveIllustration = illustration ?: when (icon) {
+        Icons.Default.Folder -> EmptyStateIllustration.CATEGORY
+        Icons.Default.Description -> EmptyStateIllustration.DOCUMENTS
+        Icons.Default.Star, Icons.Outlined.StarBorder -> EmptyStateIllustration.FAVORITES
+        Icons.Default.Warning, Icons.Default.Event -> EmptyStateIllustration.EXPIRING
+        Icons.Default.Archive -> EmptyStateIllustration.ARCHIVED
+        Icons.Default.Search -> EmptyStateIllustration.SEARCH
+        else -> if (title.contains("search", ignoreCase = true) || message.contains("search", ignoreCase = true)) {
+            EmptyStateIllustration.SEARCH
+        } else if (title.contains("archive", ignoreCase = true) || message.contains("archive", ignoreCase = true)) {
+            EmptyStateIllustration.ARCHIVED
+        } else if (title.contains("favorite", ignoreCase = true) || message.contains("favorite", ignoreCase = true)) {
+            EmptyStateIllustration.FAVORITES
+        } else if (title.contains("expir", ignoreCase = true) || message.contains("expir", ignoreCase = true)) {
+            EmptyStateIllustration.EXPIRING
+        } else if (title.contains("categor", ignoreCase = true) || message.contains("categor", ignoreCase = true)) {
+            EmptyStateIllustration.CATEGORY
+        } else {
+            EmptyStateIllustration.DOCUMENTS
+        }
+    }
+
+    val (illustrationTint, heroIcon, badgeIcon) = when (effectiveIllustration) {
+        EmptyStateIllustration.DOCUMENTS -> Triple(
+            MaterialTheme.colorScheme.primary,
+            Icons.Default.Description,
+            Icons.Default.Add
+        )
+        EmptyStateIllustration.CATEGORY -> Triple(
+            MaterialTheme.colorScheme.tertiary,
+            Icons.Default.Folder,
+            Icons.AutoMirrored.Filled.Article
+        )
+        EmptyStateIllustration.SEARCH -> Triple(
+            MaterialTheme.colorScheme.secondary,
+            Icons.Default.Search,
+            Icons.Default.AutoAwesome
+        )
+        EmptyStateIllustration.FAVORITES -> Triple(
+            Color(0xFFFFB300),
+            Icons.Default.Star,
+            Icons.Default.AutoAwesome
+        )
+        EmptyStateIllustration.EXPIRING -> Triple(
+            Color(0xFF10B981),
+            Icons.Default.CheckCircle,
+            Icons.Default.Event
+        )
+        EmptyStateIllustration.ARCHIVED -> Triple(
+            Color(0xFF64748B),
+            Icons.Default.Archive,
+            Icons.Default.Lock
+        )
+        EmptyStateIllustration.CUSTOM -> Triple(
+            MaterialTheme.colorScheme.primary,
+            icon,
+            Icons.Default.AutoAwesome
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(32.dp),
+            .padding(horizontal = 32.dp, vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        // Modern Layered Compose Illustration
         Box(
-            modifier = Modifier
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            modifier = Modifier.size(108.dp),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(36.dp),
-                tint = MaterialTheme.colorScheme.primary
+            // Ambient Aura
+            Box(
+                modifier = Modifier
+                    .size(104.dp)
+                    .clip(CircleShape)
+                    .background(illustrationTint.copy(alpha = 0.08f))
             )
+
+            // Elevated Container Squircle
+            Surface(
+                modifier = Modifier.size(76.dp),
+                shape = RoundedCornerShape(22.dp),
+                color = illustrationTint.copy(alpha = 0.14f),
+                border = BorderStroke(1.5.dp, illustrationTint.copy(alpha = 0.28f)),
+                shadowElevation = 2.dp
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = heroIcon,
+                        contentDescription = null,
+                        tint = illustrationTint,
+                        modifier = Modifier.size(38.dp)
+                    )
+                }
+            }
+
+            // Floating Mini Accent Badge
+            Surface(
+                modifier = Modifier
+                    .size(30.dp)
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 4.dp, bottom = 4.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                border = BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
+                shadowElevation = 4.dp
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = badgeIcon,
+                        contentDescription = null,
+                        tint = illustrationTint,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -904,17 +1019,27 @@ fun EmptyState(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 8.dp)
         )
 
         if (actionButtonText != null && onActionClick != null) {
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(24.dp))
             FilledTonalButton(
                 onClick = onActionClick,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.testTag("empty_state_action_button")
             ) {
-                Text(actionButtonText)
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = actionButtonText,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }
@@ -959,6 +1084,29 @@ fun ProcessingIndicator(
     }
 }
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+private val ThumbnailDispatcher = Dispatchers.IO.limitedParallelism(2)
+
+private object DocumentThumbnailCache {
+    private val cache = android.util.LruCache<String, Bitmap>(40)
+    fun get(key: String): Bitmap? = cache.get(key)
+    fun put(key: String, bitmap: Bitmap) {
+        cache.put(key, bitmap)
+    }
+}
+
+private fun calculateInSampleSize(width: Int, height: Int, reqSize: Int): Int {
+    var inSampleSize = 1
+    if (height > reqSize || width > reqSize) {
+        val halfHeight = height / 2
+        val halfWidth = width / 2
+        while ((halfHeight / inSampleSize) >= reqSize && (halfWidth / inSampleSize) >= reqSize) {
+            inSampleSize *= 2
+        }
+    }
+    return inSampleSize.coerceAtLeast(1)
+}
+
 @Composable
 fun DocumentThumbnailView(
     fileUri: String,
@@ -966,17 +1114,21 @@ fun DocumentThumbnailView(
     modifier: Modifier = Modifier,
     cornerRadius: androidx.compose.ui.unit.Dp = 12.dp
 ) {
-    var previewBitmap by remember(fileUri) { mutableStateOf<Bitmap?>(null) }
+    val cacheKey = remember(fileUri, mimeType) { "$fileUri|$mimeType" }
+    var previewBitmap by remember(cacheKey) { mutableStateOf<Bitmap?>(DocumentThumbnailCache.get(cacheKey)) }
+    val cachedImageBitmap = remember(previewBitmap) { previewBitmap?.asImageBitmap() }
     val isPdf = mimeType.contains("pdf", ignoreCase = true)
     val isImage = mimeType.startsWith("image/", ignoreCase = true)
 
-    LaunchedEffect(fileUri, mimeType) {
+    LaunchedEffect(cacheKey) {
+        if (previewBitmap != null) return@LaunchedEffect
         if (!isPdf && !isImage) return@LaunchedEffect
-        withContext(Dispatchers.IO) {
+        withContext(ThumbnailDispatcher) {
             try {
                 val uri = Uri.parse(fileUri)
                 val file = if (uri.scheme == "file") uri.path?.let { File(it) } else null
                 if (file != null && file.exists()) {
+                    var decoded: Bitmap? = null
                     if (isPdf) {
                         ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
                             PdfRenderer(pfd).use { renderer ->
@@ -994,14 +1146,22 @@ fun DocumentThumbnailView(
                                             Bitmap.Config.ARGB_8888
                                         )
                                         page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                        previewBitmap = bmp
+                                        decoded = bmp
                                     }
                                 }
                             }
                         }
                     } else if (isImage) {
-                        val options = BitmapFactory.Options().apply { inSampleSize = 2 }
-                        previewBitmap = BitmapFactory.decodeFile(file.absolutePath, options)
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(file.absolutePath, bounds)
+                        val options = BitmapFactory.Options().apply {
+                            inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, 256)
+                        }
+                        decoded = BitmapFactory.decodeFile(file.absolutePath, options)
+                    }
+                    if (decoded != null) {
+                        DocumentThumbnailCache.put(cacheKey, decoded!!)
+                        previewBitmap = decoded
                     }
                 }
             } catch (_: Throwable) {
@@ -1015,9 +1175,9 @@ fun DocumentThumbnailView(
         shape = RoundedCornerShape(cornerRadius),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
     ) {
-        if (previewBitmap != null) {
+        if (cachedImageBitmap != null) {
             Image(
-                bitmap = previewBitmap!!.asImageBitmap(),
+                bitmap = cachedImageBitmap,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
@@ -1047,6 +1207,7 @@ fun FilesDocumentRow(
     isSelectionMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val swiss = SwissArchival.palette
     val relativeTime = remember(document.createdAt, document.modifiedAt) {
         val ts = if (document.createdAt > 0) document.createdAt else document.modifiedAt
         DocumentGroupingUtils.formatRelativeTime(ts)
@@ -1055,81 +1216,101 @@ fun FilesDocumentRow(
         DocumentGroupingUtils.formatFileSize(document.size)
     }
 
-    val backgroundColor = if (isSelected) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-    } else {
-        Color.Transparent
-    }
+    val backgroundColor = if (isSelected) swiss.accentSubtle else swiss.paper
 
-    Row(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .background(backgroundColor)
+            .padding(horizontal = 16.dp, vertical = 3.dp)
+            .clip(SwissArchival.SmallCardShape)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .padding(horizontal = 16.dp, vertical = 10.dp)
             .testTag("document_list_item_${document.id}"),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (isSelectionMode) {
-            Checkbox(
-                checked = isSelected,
-                onCheckedChange = { onClick() },
-                modifier = Modifier
-                    .size(36.dp)
-                    .testTag("selection_checkbox_${document.id}"),
-                colors = CheckboxDefaults.colors(
-                    checkedColor = MaterialTheme.colorScheme.primary,
-                    uncheckedColor = MaterialTheme.colorScheme.outline
-                )
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-
-        DocumentThumbnailView(
-            fileUri = document.fileUri,
-            mimeType = document.mimeType,
-            modifier = Modifier.size(52.dp),
-            cornerRadius = 12.dp
+        shape = SwissArchival.SmallCardShape,
+        color = backgroundColor,
+        border = BorderStroke(
+            if (isSelected) 1.3.dp else SwissArchival.HairlineWidth,
+            if (isSelected) swiss.accent else swiss.hairline
         )
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = document.name,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = "$fileSize • $relativeTime",
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                color = MaterialTheme.colorScheme.outline,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        IconButton(
-            onClick = onMoreClick,
+    ) {
+        Row(
             modifier = Modifier
-                .size(36.dp)
-                .testTag("more_button_${document.id}")
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.MoreVert,
-                contentDescription = "Actions for ${document.name}",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
+            if (isSelectionMode) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { onClick() },
+                    modifier = Modifier
+                        .size(34.dp)
+                        .testTag("selection_checkbox_${document.id}"),
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = swiss.accent,
+                        uncheckedColor = swiss.inkMuted
+                    )
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(width = 38.dp, height = 50.dp)
+                    .clip(SwissArchival.MiniCoverShape)
+                    .background(swiss.paperSubtle)
+                    .border(0.75.dp, swiss.hairline, SwissArchival.MiniCoverShape)
+                    .padding(2.dp)
+            ) {
+                DocumentThumbnailView(
+                    fileUri = document.fileUri,
+                    mimeType = document.mimeType,
+                    modifier = Modifier.fillMaxSize(),
+                    cornerRadius = 3.dp
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = document.name,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = swiss.ink
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = "$fileSize · $relativeTime".uppercase(Locale.getDefault()),
+                    style = SwissArchival.monoLabel(
+                        color = swiss.inkMuted,
+                        fontSizeSp = 10f,
+                        letterSpacingSp = 0.2f
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            IconButton(
+                onClick = onMoreClick,
+                modifier = Modifier
+                    .size(34.dp)
+                    .testTag("more_button_${document.id}")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = "Actions for ${document.name}",
+                    tint = swiss.inkSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
@@ -1142,10 +1323,11 @@ fun FilesDateHeader(
     onToggleGroupSelection: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val swiss = SwissArchival.palette
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 6.dp),
+            .padding(start = 18.dp, end = 12.dp, top = 16.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1154,24 +1336,29 @@ fun FilesDateHeader(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                text = title.uppercase(Locale.getDefault()),
+                style = SwissArchival.monoLabel(
+                    color = swiss.ink,
+                    fontSizeSp = 11f,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacingSp = 0.9f
+                )
             )
 
             if (monthYearLabel != null) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(horizontal = 2.dp)
+                    shape = SwissArchival.PillShape,
+                    color = swiss.paper,
+                    border = BorderStroke(SwissArchival.HairlineWidth, swiss.hairline)
                 ) {
                     Text(
                         text = monthYearLabel,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        style = SwissArchival.monoLabel(
+                            color = swiss.inkSecondary,
+                            fontSizeSp = 9.5f,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -1180,14 +1367,14 @@ fun FilesDateHeader(
         IconButton(
             onClick = onToggleGroupSelection,
             modifier = Modifier
-                .size(36.dp)
+                .size(34.dp)
                 .testTag("date_group_select_${title.replace(" ", "_")}")
         ) {
             Icon(
                 imageVector = if (isAllSelected) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
                 contentDescription = if (isAllSelected) "Deselect $title documents" else "Select all $title documents",
-                tint = if (isAllSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                modifier = Modifier.size(22.dp)
+                tint = if (isAllSelected) swiss.accent else swiss.inkMuted,
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -1204,6 +1391,7 @@ fun FilesDocumentGridTile(
     isSelectionMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val swiss = SwissArchival.palette
     val relativeTime = remember(document.createdAt, document.modifiedAt) {
         val ts = if (document.createdAt > 0) document.createdAt else document.modifiedAt
         DocumentGroupingUtils.formatRelativeTime(ts)
@@ -1212,34 +1400,37 @@ fun FilesDocumentGridTile(
         DocumentGroupingUtils.formatFileSize(document.size)
     }
 
-    val backgroundColor = if (isSelected) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
-    }
+    val backgroundColor = if (isSelected) swiss.accentSubtle else swiss.paper
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(SwissArchival.CardShape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .testTag("document_grid_item_${document.id}"),
-        shape = RoundedCornerShape(14.dp),
+        shape = SwissArchival.CardShape,
         color = backgroundColor,
-        border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
+        border = BorderStroke(
+            if (isSelected) 1.3.dp else SwissArchival.HairlineWidth,
+            if (isSelected) swiss.accent else swiss.hairline
+        )
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(100.dp),
+                    .height(126.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(swiss.paperSubtle)
+                    .border(0.75.dp, swiss.hairlineSubtle, RoundedCornerShape(8.dp))
+                    .padding(4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 DocumentThumbnailView(
                     fileUri = document.fileUri,
                     mimeType = document.mimeType,
                     modifier = Modifier.fillMaxSize(),
-                    cornerRadius = 10.dp
+                    cornerRadius = 6.dp
                 )
 
                 if (isSelectionMode) {
@@ -1254,8 +1445,8 @@ fun FilesDocumentGridTile(
                             onCheckedChange = { onClick() },
                             modifier = Modifier.size(28.dp),
                             colors = CheckboxDefaults.colors(
-                                checkedColor = MaterialTheme.colorScheme.primary,
-                                uncheckedColor = MaterialTheme.colorScheme.outline
+                                checkedColor = swiss.accent,
+                                uncheckedColor = swiss.inkMuted
                             )
                         )
                     }
@@ -1272,18 +1463,21 @@ fun FilesDocumentGridTile(
                     Text(
                         text = document.name,
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = swiss.ink
                         ),
-                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "$fileSize • $relativeTime",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp),
-                        color = MaterialTheme.colorScheme.outline,
+                        text = "$fileSize · $relativeTime".uppercase(Locale.getDefault()),
+                        style = SwissArchival.monoLabel(
+                            color = swiss.inkMuted,
+                            fontSizeSp = 9.5f,
+                            letterSpacingSp = 0.1f
+                        ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1296,7 +1490,7 @@ fun FilesDocumentGridTile(
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = "Actions for ${document.name}",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = swiss.inkSecondary,
                         modifier = Modifier.size(16.dp)
                     )
                 }

@@ -125,7 +125,8 @@ class Migration3To4Test {
             .addMigrations(
                 DocMindDatabase.MIGRATION_1_2,
                 DocMindDatabase.MIGRATION_2_3,
-                DocMindDatabase.MIGRATION_3_4
+                DocMindDatabase.MIGRATION_3_4,
+                DocMindDatabase.MIGRATION_4_5
             )
             .build()
 
@@ -175,7 +176,8 @@ class Migration3To4Test {
             .addMigrations(
                 DocMindDatabase.MIGRATION_1_2,
                 DocMindDatabase.MIGRATION_2_3,
-                DocMindDatabase.MIGRATION_3_4
+                DocMindDatabase.MIGRATION_3_4,
+                DocMindDatabase.MIGRATION_4_5
             )
             .build()
 
@@ -205,7 +207,8 @@ class Migration3To4Test {
             .addMigrations(
                 DocMindDatabase.MIGRATION_1_2,
                 DocMindDatabase.MIGRATION_2_3,
-                DocMindDatabase.MIGRATION_3_4
+                DocMindDatabase.MIGRATION_3_4,
+                DocMindDatabase.MIGRATION_4_5
             )
             .build()
 

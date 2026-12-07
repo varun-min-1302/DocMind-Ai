@@ -6,10 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.ai.AIProviderManager
 import com.example.data.local.database.DocMindDatabase
 import com.example.data.repository.DocumentRepositoryImpl
+import com.example.domain.model.CategoryItem
 import com.example.domain.model.DocumentHealth
 import com.example.domain.model.DocumentItem
 import com.example.domain.model.RelatedDocumentMatch
 import com.example.domain.repository.DocumentRepository
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +38,7 @@ class DocumentViewerViewModel(
 
     private val _uiState = MutableStateFlow(DocumentViewerUiState())
     val uiState: StateFlow<DocumentViewerUiState> = _uiState.asStateFlow()
+    val categories: Flow<List<CategoryItem>> = repository.getAllCategories()
 
     init {
         loadDocument()
@@ -103,6 +106,20 @@ class DocumentViewerViewModel(
         }
     }
 
+    fun regenerateSummary() {
+        val doc = _uiState.value.document ?: return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isAiProcessing = true)
+            val newSummary = aiProviderManager.generateSummary(doc.extractedText, doc.mimeType)
+            repository.updateDocument(doc.copy(summary = newSummary))
+            val updated = repository.getDocumentByIdDirect(documentId)
+            _uiState.value = _uiState.value.copy(
+                document = updated,
+                isAiProcessing = false
+            )
+        }
+    }
+
     fun runAiSummarize() {
         val doc = _uiState.value.document ?: return
         viewModelScope.launch {
@@ -159,6 +176,55 @@ class DocumentViewerViewModel(
                 aiInsightText = dateStr.toString(),
                 isAiProcessing = false
             )
+        }
+    }
+
+    fun archiveDocument(onArchived: () -> Unit) {
+        viewModelScope.launch {
+            repository.archiveDocument(documentId)
+            onArchived()
+        }
+    }
+
+    fun restoreDocument(onRestored: () -> Unit) {
+        viewModelScope.launch {
+            repository.restoreDocument(documentId)
+            onRestored()
+        }
+    }
+
+    fun renameDocument(newName: String, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val result = repository.renameDocument(documentId, newName)
+            if (result.isSuccess) {
+                val updated = repository.getDocumentByIdDirect(documentId)
+                if (updated != null) {
+                    _uiState.value = _uiState.value.copy(document = updated)
+                }
+            }
+            onDone(result.isSuccess)
+        }
+    }
+
+    fun moveDocument(newCategoryId: Long, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            try {
+                repository.updateDocumentCategory(documentId, newCategoryId)
+                val updated = repository.getDocumentByIdDirect(documentId)
+                if (updated != null) {
+                    _uiState.value = _uiState.value.copy(document = updated)
+                }
+                onDone(true)
+            } catch (e: Exception) {
+                onDone(false)
+            }
+        }
+    }
+
+    fun copyDocument(onDone: (Long?) -> Unit) {
+        viewModelScope.launch {
+            val result = repository.copyDocument(documentId)
+            onDone(result.getOrNull())
         }
     }
 }

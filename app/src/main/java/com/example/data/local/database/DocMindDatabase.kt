@@ -29,7 +29,7 @@ import com.example.data.local.entity.DocumentTagEntity
         ChatMessageEntity::class,
         ChatMessageCitationEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class DocMindDatabase : RoomDatabase() {
@@ -48,7 +48,7 @@ abstract class DocMindDatabase : RoomDatabase() {
                     DocMindDatabase::class.java,
                     "docmind_vault.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                 INSTANCE = instance
                 instance
@@ -165,6 +165,15 @@ abstract class DocMindDatabase : RoomDatabase() {
                 db.execSQL(
                     "INSERT INTO `document_chunks_fts`(`docid`, `chunkText`) SELECT `id`, `chunkText` FROM `document_chunks`"
                 )
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `documents` ADD COLUMN `isArchived` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `documents` ADD COLUMN `contentHash` TEXT DEFAULT NULL")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_documents_isArchived` ON `documents` (`isArchived`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_documents_contentHash` ON `documents` (`contentHash`)")
             }
         }
     }

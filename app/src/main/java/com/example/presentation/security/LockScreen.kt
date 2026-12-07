@@ -42,9 +42,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.BorderStroke
 import androidx.fragment.app.FragmentActivity
 import com.example.data.security.SecurityManager
 import com.example.data.security.VaultAuthState
+import com.example.ui.theme.SwissArchival
 
 @Composable
 fun LockScreen(
@@ -69,11 +71,12 @@ fun LockScreen(
         }
     }
 
+    val swiss = SwissArchival.palette
     Surface(
         modifier = modifier
             .fillMaxSize()
             .testTag("lock_screen"),
-        color = MaterialTheme.colorScheme.background
+        color = swiss.canvas
     ) {
         Column(
             modifier = Modifier
@@ -82,12 +85,12 @@ fun LockScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Protective security icon container (Material icon, no app logo)
+            // Protective Swiss Archival security icon container
             Surface(
-                modifier = Modifier.size(76.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                tonalElevation = 2.dp
+                modifier = Modifier.size(72.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = swiss.paper,
+                border = BorderStroke(SwissArchival.HairlineWidth, swiss.hairline)
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -96,8 +99,8 @@ fun LockScreen(
                     Icon(
                         imageVector = Icons.Default.Lock,
                         contentDescription = "Vault Locked",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(36.dp)
+                        tint = swiss.accent,
+                        modifier = Modifier.size(30.dp)
                     )
                 }
             }

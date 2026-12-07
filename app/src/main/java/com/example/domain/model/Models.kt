@@ -15,6 +15,8 @@ data class DocumentItem(
     val summary: String,
     val extractedText: String,
     val isFavorite: Boolean,
+    val isArchived: Boolean = false,
+    val contentHash: String? = null,
     val issueDate: Long?,
     val expiryDate: Long?,
     val processingStatus: String,

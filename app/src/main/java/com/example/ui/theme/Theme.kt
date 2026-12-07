@@ -21,12 +21,24 @@ fun DocMindTheme(
     colorTheme: AppColorTheme = AppColorTheme.DOCMIND,
     content: @Composable () -> Unit,
 ) {
+    val swissPalette = swissPaletteFor(colorTheme = colorTheme, dark = darkTheme)
+    val baseScheme = colorSchemeFor(colorTheme, darkTheme)
+
+    // Preserve the Swiss Archival paper & ink surfaces out of the box on DOCMIND;
+    // when dynamicColor is active on other configurations, blend wallpaper primary while
+    // keeping archival canvas/paper/hairline harmony.
     val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        dynamicColor && colorTheme != AppColorTheme.DOCMIND && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            val dyn = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            baseScheme.copy(
+                primary = dyn.primary,
+                onPrimary = dyn.onPrimary,
+                primaryContainer = dyn.primaryContainer,
+                onPrimaryContainer = dyn.onPrimaryContainer,
+            )
         }
-        else -> colorSchemeFor(colorTheme, darkTheme)
+        else -> baseScheme
     }
 
     val view = LocalView.current
@@ -41,7 +53,8 @@ fun DocMindTheme(
     }
 
     CompositionLocalProvider(
-        LocalSpacing provides Spacing()
+        LocalSpacing provides Spacing(),
+        LocalSwissPalette provides swissPalette
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -51,4 +64,3 @@ fun DocMindTheme(
         )
     }
 }
-

@@ -31,6 +31,13 @@ sealed interface DocumentSource {
         override val mimeType: String,
         val temporaryFile: File
     ) : DocumentSource
+
+    data class SharedFile(
+        override val uri: Uri,
+        override val fileName: String,
+        override val mimeType: String,
+        val temporaryFile: File? = null
+    ) : DocumentSource
 }
 
 data class DocumentIngestionResult(
@@ -45,6 +52,7 @@ class DocumentIngestionManager(
 ) {
     suspend fun ingest(
         source: DocumentSource,
+        targetCategoryId: Long? = null,
         onStatus: (String) -> Unit = {}
     ): Result<DocumentIngestionResult> = runCatching {
         var persistentUri: String? = null
@@ -59,19 +67,36 @@ class DocumentIngestionManager(
             onStatus("Analyzing with AI: categorizing and tagging...")
             val metadata = aiProvider.extractMetadata(extraction.text, source.fileName)
 
+            // Strict category resolution:
+            // When targetCategoryId is supplied by user/category screen, treat it as authoritative.
+            // If null or <= 0, fall back to metadata.categoryId (0L = intentional default-category behavior).
+            val finalCategoryId = if (targetCategoryId != null && targetCategoryId > 0) {
+                targetCategoryId
+            } else {
+                metadata.categoryId
+            }
+
             onStatus("Indexing document...")
+            val contentHash = runCatching {
+                val pUri = Uri.parse(extraction.persistentUri)
+                if (pUri.scheme == "file") {
+                    pUri.path?.let { File(it) }?.let { DocumentFileUtils.computeFileSha256(it) }
+                } else null
+            }.getOrNull()
+
             val documentId = repository.insertDocument(
                 name = source.fileName,
                 mimeType = source.mimeType,
                 fileUri = extraction.persistentUri,
-                categoryId = metadata.categoryId,
+                categoryId = finalCategoryId,
                 extractedText = extraction.text,
                 summary = metadata.summary,
                 tags = metadata.tags,
                 issueDate = metadata.issueDate,
                 expiryDate = metadata.expiryDate,
                 fileSize = extraction.fileSize,
-                pageTexts = extraction.pageTexts
+                pageTexts = extraction.pageTexts,
+                contentHash = contentHash
             )
 
             onStatus("Document indexed in vault!")
@@ -83,6 +108,8 @@ class DocumentIngestionManager(
         } finally {
             if (source is DocumentSource.CameraCapture) {
                 source.temporaryFile.delete()
+            } else if (source is DocumentSource.SharedFile) {
+                source.temporaryFile?.delete()
             }
         }
     }

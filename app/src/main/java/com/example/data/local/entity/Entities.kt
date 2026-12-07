@@ -31,7 +31,9 @@ data class CategoryEntity(
     indices = [
         Index(value = ["categoryId"]),
         Index(value = ["isFavorite"]),
-        Index(value = ["expiryDate"])
+        Index(value = ["expiryDate"]),
+        Index(value = ["isArchived"]),
+        Index(value = ["contentHash"])
     ]
 )
 data class DocumentEntity(
@@ -47,6 +49,8 @@ data class DocumentEntity(
     val summary: String = "",
     val extractedText: String = "",
     val isFavorite: Boolean = false,
+    val isArchived: Boolean = false,
+    val contentHash: String? = null,
     val issueDate: Long? = null,
     val expiryDate: Long? = null,
     val processingStatus: String = "COMPLETED", // PENDING, PROCESSING, COMPLETED, FAILED

@@ -7,33 +7,29 @@ An Android-first private document vault with on-device OCR, semantic search, gro
 [![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white)](https://android.com)
 [![Language](https://img.shields.io/badge/Language-Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![UI](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
-[![Design](https://img.shields.io/badge/Design-Material%203-795548?style=flat-square)](https://m3.material.io)
+[![Design](https://img.shields.io/badge/Design-Swiss%20Archival%20M3-D94E28?style=flat-square)](https://m3.material.io)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-24%20(Android%207.0)-informational?style=flat-square)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-36-informational?style=flat-square)](https://developer.android.com)
 [![Architecture](https://img.shields.io/badge/Architecture-Clean%20%2F%20Offline--First-blue?style=flat-square)](https://developer.android.com/topic/architecture)
-[![Latest Release](https://img.shields.io/badge/Release-v1.0.0-success?style=flat-square)](https://github.com/varun-min-1302/DocMind-Ai/releases)
+[![Latest Release](https://img.shields.io/badge/Release-v1.1.0-success?style=flat-square)](https://github.com/varun-min-1302/DocMind-Ai/releases)
 
 ---
 
 ## Product Showcase
 
-| Home Vault Overview | Category Organization |
+> *All screenshots below are rendered in clean test environments with zero personal user documents.*
+
+| Swiss Archival · Light Vault | Swiss Archival · Dark Vault |
 | :---: | :---: |
-| <img src="docs/screenshots/vault_home.png" width="360" alt="DocMind AI Home Vault Overview" /> | <img src="docs/screenshots/vault_categories.png" width="360" alt="Category Organization and Folder Structure" /> |
+| <img src="docs/screenshots/vault_home.png" width="360" alt="DocMind AI Home Vault Light Mode" /> | <img src="docs/screenshots/vault_home_dark.png" width="360" alt="DocMind AI Home Vault Dark Mode" /> |
 
-| Document Ingestion | Vault Documents View |
-| :---: | :---: |
-| <img src="docs/screenshots/vault_add_document.png" width="360" alt="Document Ingestion Options Sheet" /> | <img src="docs/screenshots/vault_documents.png" width="360" alt="Vault Documents List and Sorting" /> |
-
-| Hybrid Search Engine | Grounded AI Assistant |
-| :---: | :---: |
-| <img src="docs/screenshots/vault_search.png" width="360" alt="Hybrid Lexical and Semantic Search" /> | <img src="docs/screenshots/vault_ai_assistant.png" width="360" alt="Grounded AI Assistant with Citations" /> |
-
-### Security, Indexing & Subsystems
-
-| Vault Security & AI Engine | Semantic Indexing & Storage | Diagnostics & Update Checker |
+| Documents Archive | Hybrid Search Vault | Grounded AI Assistant |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/vault_settings_security.png" height="520" alt="Vault Security, Biometrics, and Local vs Cloud AI switch" /> | <img src="docs/screenshots/vault_settings_indexing.png" height="520" alt="Semantic Vector Indexing and Storage Breakdown" /> | <img src="docs/screenshots/vault_settings_updates.png" height="520" alt="Vault Diagnostics and In-App Update Checker" /> |
+| <img src="docs/screenshots/vault_documents.png" width="280" alt="DocMind Documents Archive with Liquid Glass Nav" /> | <img src="docs/screenshots/vault_search.png" width="280" alt="Hybrid Lexical and Semantic Search" /> | <img src="docs/screenshots/vault_ai_assistant.png" width="280" alt="Ask Vault Grounded AI Assistant" /> |
+
+| Collections & Folders | Vault Security & Appearance | Brand Identity · Indexed Monogram |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/vault_categories.png" width="280" alt="Archival Collections and Categories" /> | <img src="docs/screenshots/vault_settings_security.png" width="280" alt="Vault Security, Biometrics, and Swiss Themes" /> | <img src="docs/screenshots/vault_logo_concept.png" width="280" alt="DocMind Indexed Monogram Adaptive Logo" /> |
 
 ---
 
@@ -63,7 +59,7 @@ DocMind is a private Android document vault built around one core idea:
 | 🤖 **AI Assistant** | Local extractive Q&A pipeline running entirely offline; optional Cloud Gemini with user-provided key. | Local Rule-based Synthesis, Google Generative AI SDK |
 | 📚 **Source Citations** | Strict citation validation engine ensuring every statement references a retrieved document chunk. | Bounded Context Builder, Snippet Matcher |
 | 🛡 **Vault Security** | 4-digit PIN (salted PBKDF2-HMAC-SHA256, 100k iterations), BiometricPrompt, background auto-lock (1m/5m/15m/30m). | Android Keystore, `BiometricManager`, `ProcessLifecycleOwner` |
-| 🎨 **Personalization** | 6 Material 3 Expressive color palettes (DocMind Blue, Ocean, Lavender, Forest, Sunset, Monochrome), Dynamic Color, Dark/Light modes. | Jetpack Compose M3, `DynamicTonalPalette`, StateFlow |
+| 🎨 **Swiss Archival UI** | Dual-mode Alabaster Light (`#F7F5F0`) & Warm Charcoal Dark (`#121211`) aesthetic, International Orange accents (`#D94E28`), floating Liquid Glass bottom bar, retained tab architecture, compact AI composer pill, and Concept 01 adaptive monogram. | Jetpack Compose, Custom `SwissArchivalTokens`, `RetainedTabsHost` |
 | 📅 **Intelligence & Sorting** | Expiry tracking, storage breakdown analytics, chronological day bucketing, alphabetical A–Z/Z–A sorting, file size tiers. | Room SQLite v4, `DocumentGroupingUtils` |
 
 ---
@@ -122,7 +118,7 @@ Pre-built APKs are distributed directly through **GitHub Releases**.
 
 ### Steps for Testers
 1. Navigate to the project's [GitHub Releases](https://github.com/varun-min-1302/DocMind-Ai/releases) page.
-2. Download the latest `DocMind-v1.0.0.apk`.
+2. Download the latest `DocMind-v1.1.0.apk`.
 3. Open the downloaded APK on your Android device running **Android 7.0 (API 24)** or higher.
 4. When prompted by Android, allow installation from unknown sources for your browser or file manager.
 5. Launch **DocMind AI** from your home screen.
@@ -216,6 +212,7 @@ com.example/
 - [x] Phase 3: Room Database v4, SQLite FTS4, ONNX MiniLM Embeddings, Hybrid RRF Search, Grounded Citations
 - [x] Phase 4: Material 3 Expressive UI, Vault Storage Intelligence, Biometric/PIN Hardening, 6 Color Themes
 - [x] Phase 5: Standalone GitHub Repository, In-App GitHub Release Update Checker, Document Sorting Engine
+- [x] Phase 5.1 (`v1.1.0`): Swiss Archival Dual-Mode Redesign, Liquid Glass Navigation, Retained Tab Host, Concept 01 Indexed Monogram & Splash Screen
 - [ ] Phase 6: Full Database Encryption at Rest via SQLCipher
 - [ ] Phase 7: Local Small Language Model (SLM) on-device synthesis via MediaPipe / ExecuTorch
 

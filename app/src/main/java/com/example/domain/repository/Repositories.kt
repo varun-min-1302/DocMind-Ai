@@ -19,6 +19,7 @@ interface DocumentRepository {
     fun getDocumentById(id: Long): Flow<DocumentItem?>
     suspend fun getDocumentByIdDirect(id: Long): DocumentItem?
     fun getFavoriteDocuments(): Flow<List<DocumentItem>>
+    fun getArchivedDocuments(): Flow<List<DocumentItem>>
     fun getRecentDocuments(limit: Int = 10): Flow<List<DocumentItem>>
     fun getExpiringDocuments(): Flow<List<DocumentItem>>
     fun getDocumentsByCategory(categoryId: Long): Flow<List<DocumentItem>>
@@ -41,12 +42,19 @@ interface DocumentRepository {
         issueDate: Long?,
         expiryDate: Long?,
         fileSize: Long = 0L,
-        pageTexts: List<String> = emptyList()
+        pageTexts: List<String> = emptyList(),
+        contentHash: String? = null
     ): Long
 
     suspend fun updateDocument(document: DocumentItem)
+    suspend fun updateDocumentCategory(documentId: Long, newCategoryId: Long)
     suspend fun deleteDocument(id: Long)
     suspend fun toggleFavorite(id: Long, isFavorite: Boolean)
+    suspend fun archiveDocument(id: Long)
+    suspend fun restoreDocument(id: Long)
+    suspend fun renameDocument(documentId: Long, newName: String): Result<Unit>
+    suspend fun copyDocument(documentId: Long, newName: String? = null): Result<Long>
+    suspend fun findDocumentByContentHash(hash: String): DocumentItem?
 
     fun getAllCategories(): Flow<List<CategoryItem>>
     fun getCategoryDocumentCounts(): Flow<Map<Long, Int>>

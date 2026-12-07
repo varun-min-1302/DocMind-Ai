@@ -73,6 +73,7 @@ import java.util.Locale
 @Composable
 fun ScannerScreen(
     homeViewModel: HomeViewModel,
+    targetCategoryId: Long? = null,
     onNavigateBack: () -> Unit,
     onScanFinished: (Long) -> Unit,
     modifier: Modifier = Modifier
@@ -114,7 +115,8 @@ fun ScannerScreen(
             scope.launch {
                 val docName = "Scanned_Doc_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())}.jpg"
                 homeViewModel.processNewDocument(
-                    source = DocumentSource.GalleryImage(uri, docName, "image/jpeg")
+                    source = DocumentSource.GalleryImage(uri, docName, "image/jpeg"),
+                    targetCategoryId = targetCategoryId
                 ) { newDocId ->
                     isCapturing = false
                     onScanFinished(newDocId)
@@ -281,7 +283,8 @@ fun ScannerScreen(
                                                             fileName = docName,
                                                             mimeType = "image/jpeg",
                                                             temporaryFile = photoFile
-                                                        )
+                                                        ),
+                                                        targetCategoryId = targetCategoryId
                                                     ) { newId ->
                                                         isCapturing = false
                                                         onScanFinished(newId)

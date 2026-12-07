@@ -19,8 +19,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DocumentDao {
-    @Query("SELECT * FROM documents ORDER BY modifiedAt DESC")
+    @Query("SELECT * FROM documents WHERE isArchived = 0 ORDER BY modifiedAt DESC")
     fun getAllDocuments(): Flow<List<DocumentEntity>>
+
+    @Query("SELECT * FROM documents WHERE isArchived = 1 ORDER BY modifiedAt DESC")
+    fun getArchivedDocuments(): Flow<List<DocumentEntity>>
 
     @Query("SELECT * FROM documents WHERE id = :id")
     fun getDocumentById(id: Long): Flow<DocumentEntity?>
@@ -28,32 +31,39 @@ interface DocumentDao {
     @Query("SELECT * FROM documents WHERE id = :id")
     suspend fun getDocumentByIdDirect(id: Long): DocumentEntity?
 
-    @Query("SELECT * FROM documents WHERE isFavorite = 1 ORDER BY modifiedAt DESC")
+    @Query("SELECT * FROM documents WHERE isFavorite = 1 AND isArchived = 0 ORDER BY modifiedAt DESC")
     fun getFavoriteDocuments(): Flow<List<DocumentEntity>>
 
-    @Query("SELECT * FROM documents ORDER BY modifiedAt DESC LIMIT :limit")
+    @Query("SELECT * FROM documents WHERE isArchived = 0 ORDER BY modifiedAt DESC LIMIT :limit")
     fun getRecentDocuments(limit: Int = 10): Flow<List<DocumentEntity>>
 
-    @Query("SELECT * FROM documents WHERE expiryDate IS NOT NULL AND expiryDate > 0 ORDER BY expiryDate ASC")
+    @Query("SELECT * FROM documents WHERE expiryDate IS NOT NULL AND expiryDate > 0 AND isArchived = 0 ORDER BY expiryDate ASC")
     fun getExpiringDocuments(): Flow<List<DocumentEntity>>
 
-    @Query("SELECT * FROM documents WHERE categoryId = :categoryId ORDER BY modifiedAt DESC")
+    @Query("SELECT * FROM documents WHERE categoryId = :categoryId AND isArchived = 0 ORDER BY modifiedAt DESC")
     fun getDocumentsByCategory(categoryId: Long): Flow<List<DocumentEntity>>
 
-    @Query("SELECT * FROM documents WHERE categoryId = :categoryId ORDER BY modifiedAt DESC")
+    @Query("SELECT * FROM documents WHERE categoryId = :categoryId AND isArchived = 0 ORDER BY modifiedAt DESC")
     suspend fun getDocumentsByCategoryDirect(categoryId: Long): List<DocumentEntity>
 
     @Query("""
         SELECT * FROM documents 
-        WHERE name LIKE '%' || :query || '%' 
-           OR summary LIKE '%' || :query || '%' 
-           OR extractedText LIKE '%' || :query || '%'
+        WHERE isArchived = 0
+          AND (name LIKE '%' || :query || '%' 
+               OR summary LIKE '%' || :query || '%' 
+               OR extractedText LIKE '%' || :query || '%')
         ORDER BY modifiedAt DESC
     """)
     fun searchDocuments(query: String): Flow<List<DocumentEntity>>
 
-    @Query("SELECT * FROM documents")
+    @Query("SELECT * FROM documents WHERE isArchived = 0")
     suspend fun getAllDocumentsDirect(): List<DocumentEntity>
+
+    @Query("SELECT * FROM documents")
+    suspend fun getAllDocumentsIncludingArchivedDirect(): List<DocumentEntity>
+
+    @Query("SELECT * FROM documents WHERE contentHash = :hash AND isArchived = 0 LIMIT 1")
+    suspend fun findDocumentByContentHash(hash: String): DocumentEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDocument(document: DocumentEntity): Long
@@ -61,11 +71,23 @@ interface DocumentDao {
     @Update
     suspend fun updateDocument(document: DocumentEntity)
 
+    @Query("UPDATE documents SET name = :newName, fileUri = :newFileUri, modifiedAt = :now WHERE id = :id")
+    suspend fun updateDocumentName(id: Long, newName: String, newFileUri: String, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE documents SET categoryId = :newCategoryId, modifiedAt = :now WHERE id = :documentId")
+    suspend fun updateDocumentCategory(documentId: Long, newCategoryId: Long, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE documents SET categoryId = :newCategoryId, modifiedAt = :now WHERE categoryId = :oldCategoryId")
+    suspend fun reassignCategory(oldCategoryId: Long, newCategoryId: Long, now: Long = System.currentTimeMillis())
+
     @Query("DELETE FROM documents WHERE id = :id")
     suspend fun deleteDocumentById(id: Long)
 
     @Query("UPDATE documents SET isFavorite = :isFav WHERE id = :id")
     suspend fun updateFavorite(id: Long, isFav: Boolean)
+
+    @Query("UPDATE documents SET isArchived = :isArchived, modifiedAt = :now WHERE id = :id")
+    suspend fun updateArchived(id: Long, isArchived: Boolean, now: Long = System.currentTimeMillis())
 
     // Tags
     @Query("SELECT tag FROM document_tags WHERE documentId = :documentId")
@@ -102,10 +124,10 @@ interface DocumentDao {
     @Query("SELECT * FROM document_chunks")
     suspend fun getAllChunks(): List<DocumentChunkEntity>
 
-    @Query("SELECT categoryId, COUNT(*) as docCount FROM documents GROUP BY categoryId")
+    @Query("SELECT categoryId, COUNT(*) as docCount FROM documents WHERE isArchived = 0 GROUP BY categoryId")
     fun getCategoryDocCounts(): Flow<List<CategoryDocCount>>
 
-    @Query("SELECT categoryId, COUNT(*) as docCount FROM documents GROUP BY categoryId")
+    @Query("SELECT categoryId, COUNT(*) as docCount FROM documents WHERE isArchived = 0 GROUP BY categoryId")
     suspend fun getCategoryDocCountsDirect(): List<CategoryDocCount>
 
     @Query("SELECT COUNT(*) FROM document_chunks WHERE embeddingData IS NOT NULL")
@@ -117,7 +139,7 @@ interface DocumentDao {
     @Query("SELECT COUNT(*) FROM documents WHERE processingStatus = 'FAILED'")
     suspend fun getFailedDocumentCount(): Int
 
-    @Query("SELECT COUNT(*) FROM documents")
+    @Query("SELECT COUNT(*) FROM documents WHERE isArchived = 0")
     suspend fun getDocumentCount(): Int
 
     @Query("SELECT COUNT(*) FROM document_chunks")

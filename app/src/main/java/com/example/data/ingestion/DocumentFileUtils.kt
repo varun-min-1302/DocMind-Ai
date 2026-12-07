@@ -13,19 +13,28 @@ object DocumentFileUtils {
      * Falls back to the URI's last path segment if query fails.
      */
     fun queryDisplayName(context: Context, uri: Uri): String {
+        var resolvedName: String? = null
         try {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     if (index != -1) {
                         val name = cursor.getString(index)
-                        if (!name.isNullOrBlank()) return name
+                        if (!name.isNullOrBlank()) {
+                            resolvedName = name
+                        }
                     }
                 }
             }
         } catch (_: Throwable) {}
-        val fallback = uri.lastPathSegment?.substringAfterLast("/")?.substringAfterLast(":")
-        return if (!fallback.isNullOrBlank()) fallback else "Imported_Document"
+
+        val candidate = resolvedName ?: uri.lastPathSegment
+        val cleanName = candidate
+            ?.substringAfterLast('\\')
+            ?.substringAfterLast('/')
+            ?.substringAfterLast(':')
+
+        return if (!cleanName.isNullOrBlank()) cleanName else "Imported_Document"
     }
 
     /**
@@ -145,5 +154,81 @@ object DocumentFileUtils {
             .take(64)
         val ext = extension.replace(Regex("[^A-Za-z0-9]"), "").ifBlank { "bin" }
         return "$baseName.$ext"
+    }
+
+    /**
+     * Sanitizes a user-entered display name to prevent directory traversal and invalid characters.
+     */
+    fun sanitizeDisplayName(rawName: String, originalExtension: String = ""): String {
+        var clean = rawName
+            .replace(Regex("[/\\\\:*?\"<>|]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .replace("..", "")
+            .trim()
+        if (clean.isBlank()) clean = "Document"
+        if (originalExtension.isNotBlank() && !clean.contains('.')) {
+            val ext = originalExtension.removePrefix(".")
+            clean = "$clean.$ext"
+        }
+        return clean
+    }
+
+    /**
+     * Computes the SHA-256 hash of a file's content using an 8KB streaming buffer.
+     */
+    fun computeFileSha256(file: File): String {
+        if (!file.exists() || !file.isFile) return ""
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(8192)
+            var bytesRead = input.read(buffer)
+            while (bytesRead != -1) {
+                digest.update(buffer, 0, bytesRead)
+                bytesRead = input.read(buffer)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Launches the system Open With chooser using a secure FileProvider content URI.
+     */
+    fun openWithDocumentFile(
+        context: Context,
+        fileUri: String,
+        mimeType: String,
+        docName: String
+    ): Result<Unit> = runCatching {
+        val contentUri = prepareShareableUri(context, fileUri, docName, mimeType)
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+            setDataAndType(contentUri, mimeType)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = android.content.Intent.createChooser(intent, "Open with").apply {
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(chooser)
+    }
+
+    /**
+     * Launches the system Share sheet using a secure FileProvider content URI.
+     */
+    fun shareDocumentFile(
+        context: Context,
+        fileUri: String,
+        mimeType: String,
+        docName: String
+    ): Result<Unit> = runCatching {
+        val contentUri = prepareShareableUri(context, fileUri, docName, mimeType)
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(android.content.Intent.EXTRA_STREAM, contentUri)
+            putExtra(android.content.Intent.EXTRA_SUBJECT, docName)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = android.content.Intent.createChooser(intent, "Share $docName").apply {
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(chooser)
     }
 }

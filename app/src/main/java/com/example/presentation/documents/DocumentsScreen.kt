@@ -15,9 +15,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -48,10 +51,12 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,17 +66,14 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -94,12 +96,19 @@ import com.example.domain.model.DocumentItem
 import com.example.presentation.components.DocumentThumbnailView
 import com.example.presentation.components.DocumentTypeIcon
 import com.example.presentation.components.EmptyState
+import com.example.presentation.components.EmptyStateIllustration
+import com.example.presentation.components.DocumentActionBottomSheet
+import com.example.presentation.components.FileInfoBottomSheet
 import com.example.presentation.components.FilesDateHeader
 import com.example.presentation.components.FilesDocumentGridTile
 import com.example.presentation.components.FilesDocumentRow
 import com.example.presentation.home.HomeViewModel
 import com.example.presentation.viewer.shareDocumentFile
 import com.example.presentation.viewer.shareMultipleDocumentFiles
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.TopAppBarDefaults
+import com.example.ui.theme.SwissArchival
 import java.util.Locale
 
 enum class DocumentSortOrder {
@@ -120,9 +129,12 @@ fun DocumentsScreen(
     onNavigateToScanner: () -> Unit,
     onNavigateToSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    onNavigateBack: () -> Unit = {}
+    onNavigateBack: () -> Unit = {},
+    isTabActive: Boolean = true
 ) {
     val allDocs by homeViewModel.allDocuments.collectAsState()
+    val archivedDocs by homeViewModel.archivedDocuments.collectAsState()
+    val duplicatePrompt by homeViewModel.duplicatePromptState.collectAsState()
     val categories by homeViewModel.categories.collectAsState()
     val docPrefs by homeViewModel.documentPreferences.collectAsState()
 
@@ -139,7 +151,13 @@ fun DocumentsScreen(
     }
 
     var showAddBottomSheet by remember { mutableStateOf(false) }
+    val activeFilterCategoryId = remember(selectedFilterTag) {
+        if (selectedFilterTag.startsWith("CAT_")) selectedFilterTag.removePrefix("CAT_").toLongOrNull() else null
+    }
+    var selectedImportCategoryId by remember(activeFilterCategoryId) { mutableStateOf<Long?>(activeFilterCategoryId) }
     var contextualDoc by remember { mutableStateOf<DocumentItem?>(null) }
+    var showFileInfoSheet by remember { mutableStateOf(false) }
+    var docForFileInfo by remember { mutableStateOf<DocumentItem?>(null) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var showBatchDeleteDialog by remember { mutableStateOf(false) }
     var showMoveCategoryDialog by remember { mutableStateOf(false) }
@@ -155,7 +173,7 @@ fun DocumentsScreen(
     val sheetState = rememberModalBottomSheetState()
     val actionSheetState = rememberModalBottomSheetState()
 
-    BackHandler(enabled = isSelectionMode) {
+    BackHandler(enabled = isTabActive && isSelectionMode) {
         selectedDocIds = emptySet()
     }
 
@@ -169,7 +187,7 @@ fun DocumentsScreen(
                 val mimeType = DocumentFileUtils.resolveMimeType(context, uri, fileName)
                 DocumentSource.PickedFile(uri, fileName, mimeType)
             }
-            homeViewModel.processMultipleDocuments(sources) { createdIds ->
+            homeViewModel.processMultipleDocuments(sources, targetCategoryId = selectedImportCategoryId) { createdIds ->
                 if (createdIds.size == 1) {
                     onNavigateToDocument(createdIds.first())
                 }
@@ -196,7 +214,7 @@ fun DocumentsScreen(
                     mimeType = mimeType
                 )
             }
-            homeViewModel.processMultipleDocuments(sources) { createdIds ->
+            homeViewModel.processMultipleDocuments(sources, targetCategoryId = selectedImportCategoryId) { createdIds ->
                 if (createdIds.size == 1) {
                     onNavigateToDocument(createdIds.first())
                 }
@@ -205,11 +223,12 @@ fun DocumentsScreen(
     }
 
     // Filter documents by smart collections / category and sort order using canonical real data
-    val filteredDocs = remember(allDocs, selectedFilterTag, sortOrder) {
+    val filteredDocs = remember(allDocs, archivedDocs, selectedFilterTag, sortOrder) {
         val base = when {
             selectedFilterTag == "FAVORITES" -> allDocs.filter { it.isFavorite }
             selectedFilterTag == "RECENT" -> allDocs.sortedByDescending { it.createdAt }.take(15)
             selectedFilterTag == "EXPIRING" -> allDocs.filter { it.isExpiringSoon || it.isExpired }
+            selectedFilterTag == "ARCHIVED" -> archivedDocs
             selectedFilterTag.startsWith("CAT_") -> {
                 val catId = selectedFilterTag.removePrefix("CAT_").toLongOrNull()
                 if (catId != null) allDocs.filter { it.categoryId == catId } else allDocs
@@ -238,15 +257,23 @@ fun DocumentsScreen(
         DocumentGroupingUtils.groupDocuments(filteredDocs, sortOrder)
     }
 
+    val swiss = SwissArchival.palette
     Scaffold(
         modifier = modifier.testTag("documents_screen"),
+        containerColor = swiss.canvas,
         topBar = {
             if (isSelectionMode) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                    tonalElevation = 3.dp
+                    color = swiss.paper,
+                    border = BorderStroke(SwissArchival.HairlineWidth, swiss.hairline)
                 ) {
                     TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = swiss.paper,
+                            titleContentColor = swiss.ink,
+                            navigationIconContentColor = swiss.ink,
+                            actionIconContentColor = swiss.ink
+                        ),
                         title = {
                             Text(
                                 text = "${selectedDocIds.size} selected",
@@ -330,19 +357,22 @@ fun DocumentsScreen(
                     )
                 }
             } else {
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp
-                ) {
+                Column(modifier = Modifier.background(swiss.canvas)) {
                     TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = swiss.canvas,
+                            titleContentColor = swiss.ink,
+                            navigationIconContentColor = swiss.ink,
+                            actionIconContentColor = swiss.ink
+                        ),
                         title = {
                             Text(
                                 text = "Documents",
                                 style = MaterialTheme.typography.titleLarge.copy(
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = swiss.ink
+                                )
                             )
                         },
                         navigationIcon = {
@@ -494,14 +524,20 @@ fun DocumentsScreen(
         },
         floatingActionButton = {
             if (!isSelectionMode) {
-                ExtendedFloatingActionButton(
+                FloatingActionButton(
                     onClick = { showAddBottomSheet = true },
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text("Add Document") },
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.testTag("documents_add_fab")
-                )
+                    shape = CircleShape,
+                    containerColor = swiss.accent,
+                    contentColor = swiss.onAccent,
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(bottom = 82.dp)
+                        .sizeIn(minWidth = 56.dp, minHeight = 56.dp)
+                        .testTag("documents_add_fab")
+                        .testTag("add_document_fab")
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Add Document")
+                }
             }
         }
     ) { innerPadding ->
@@ -516,64 +552,98 @@ fun DocumentsScreen(
                     "ALL" to "All",
                     "FAVORITES" to "Favorites",
                     "RECENT" to "Recent",
-                    "EXPIRING" to "Expiring Soon"
+                    "EXPIRING" to "Expiring Soon",
+                    "ARCHIVED" to "Archived"
                 ) + categories.map { "CAT_${it.id}" to it.name }
             }
 
-            val selectedTabIndex = remember(selectedFilterTag, filterTabs) {
-                filterTabs.indexOfFirst { it.first == selectedFilterTag }.coerceAtLeast(0)
-            }
-
-            ScrollableTabRow(
-                selectedTabIndex = selectedTabIndex,
-                edgePadding = 16.dp,
-                containerColor = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                divider = {
-                    HorizontalDivider(
-                        thickness = 0.8.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                    )
-                },
-                indicator = { tabPositions ->
-                    if (selectedTabIndex in tabPositions.indices) {
-                        TabRowDefaults.SecondaryIndicator(
-                            modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
-                            height = 3.dp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("documents_category_filter")
-            ) {
-                filterTabs.forEach { (key, title) ->
-                    val isSelected = selectedFilterTag == key
-                    val tabModifier = if (key == "ALL") Modifier.testTag("filter_all") else Modifier
-                    Tab(
-                        selected = isSelected,
-                        onClick = { selectedFilterTag = key },
-                        text = {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        modifier = tabModifier
-                    )
+            LaunchedEffect(filterTabs) {
+                if (filterTabs.none { it.first == selectedFilterTag }) {
+                    selectedFilterTag = "ALL"
                 }
             }
 
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+                    .testTag("documents_category_filter"),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(filterTabs, key = { it.first }) { (key, title) ->
+                    val isSelected = selectedFilterTag == key
+                    val chipModifier = if (key == "ALL") Modifier.testTag("filter_all") else Modifier
+                    Surface(
+                        onClick = { selectedFilterTag = key },
+                        modifier = chipModifier,
+                        shape = SwissArchival.PillShape,
+                        color = if (isSelected) swiss.ink else swiss.paper,
+                        border = BorderStroke(
+                            SwissArchival.HairlineWidth,
+                            if (isSelected) swiss.ink else swiss.hairline
+                        )
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSelected) swiss.canvas else swiss.inkSecondary
+                            ),
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 0.75.dp, color = swiss.hairline)
+
             // Central Documents View: Content First
             if (filteredDocs.isEmpty()) {
+                val emptyTitle: String
+                val emptyMsg: String
+                val emptyIll: EmptyStateIllustration
+                val showAdd: Boolean
+
+                when (selectedFilterTag) {
+                    "ARCHIVED" -> {
+                        emptyTitle = "No Archived Documents"
+                        emptyMsg = "Archived documents are safely preserved away from your active views. You can restore them anytime."
+                        emptyIll = EmptyStateIllustration.ARCHIVED
+                        showAdd = false
+                    }
+                    "FAVORITES" -> {
+                        emptyTitle = "No Favorite Documents"
+                        emptyMsg = "Star documents you frequently access for quick one-tap lookup."
+                        emptyIll = EmptyStateIllustration.FAVORITES
+                        showAdd = false
+                    }
+                    "EXPIRING" -> {
+                        emptyTitle = "No Expiring Documents"
+                        emptyMsg = "All your documents and IDs are up to date with no upcoming deadlines."
+                        emptyIll = EmptyStateIllustration.EXPIRING
+                        showAdd = false
+                    }
+                    "ALL" -> {
+                        emptyTitle = "No documents yet"
+                        emptyMsg = "Import or scan your first document to start building your private document vault."
+                        emptyIll = EmptyStateIllustration.DOCUMENTS
+                        showAdd = true
+                    }
+                    else -> {
+                        emptyTitle = "No matching documents"
+                        emptyMsg = "No documents found in this section. Add documents or adjust your filter."
+                        emptyIll = EmptyStateIllustration.DOCUMENTS
+                        showAdd = true
+                    }
+                }
+
                 EmptyState(
-                    title = if (selectedFilterTag != "ALL") "No matching documents" else "No documents yet",
-                    message = "Import or scan your first document to start building your private document vault.",
-                    actionButtonText = "Add Document",
-                    onActionClick = { showAddBottomSheet = true },
+                    title = emptyTitle,
+                    message = emptyMsg,
+                    illustration = emptyIll,
+                    actionButtonText = if (showAdd) "Add Document" else null,
+                    onActionClick = if (showAdd) { { showAddBottomSheet = true } } else null,
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("documents_empty_state")
@@ -584,7 +654,7 @@ fun DocumentsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("document_item"),
-                    contentPadding = PaddingValues(bottom = 96.dp)
+                    contentPadding = PaddingValues(bottom = 118.dp)
                 ) {
                     dateGroups.forEachIndexed { groupIndex, group ->
                         val groupDocIds = group.documents.map { it.id }.toSet()
@@ -635,7 +705,7 @@ fun DocumentsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("document_item"),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 118.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -691,152 +761,90 @@ fun DocumentsScreen(
 
     // Contextual Document Actions Bottom Sheet
     if (contextualDoc != null) {
-        val doc = contextualDoc!!
-        ModalBottomSheet(
-            onDismissRequest = { contextualDoc = null },
+        DocumentActionBottomSheet(
+            document = contextualDoc!!,
+            onDismiss = { contextualDoc = null },
             sheetState = actionSheetState,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            modifier = Modifier
-                .testTag("document_contextual_bottom_sheet")
-                .testTag("document_item_menu")
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    DocumentThumbnailView(
-                        fileUri = doc.fileUri,
-                        mimeType = doc.mimeType,
-                        modifier = Modifier.size(48.dp),
-                        cornerRadius = 10.dp
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = doc.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${doc.categoryName} • ${DocumentGroupingUtils.formatFileSize(doc.size)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                    }
+            onOpen = { doc ->
+                contextualDoc = null
+                onNavigateToDocument(doc.id)
+            },
+            onOpenWith = { doc ->
+                contextualDoc = null
+                DocumentFileUtils.openWithDocumentFile(context, doc.fileUri, doc.mimeType, doc.name)
+            },
+            onShare = { doc ->
+                contextualDoc = null
+                DocumentFileUtils.shareDocumentFile(context, doc.fileUri, doc.mimeType, doc.name)
+            },
+            onRename = { doc ->
+                renameInputText = doc.name
+                showRenameDialog = true
+            },
+            onMove = { doc ->
+                showMoveCategoryDialog = true
+            },
+            onCopy = { doc ->
+                contextualDoc = null
+                homeViewModel.copyDocument(doc.id)
+            },
+            onToggleFavorite = { doc ->
+                contextualDoc = null
+                homeViewModel.toggleFavorite(doc.id, doc.isFavorite)
+            },
+            onArchiveToggle = { doc ->
+                contextualDoc = null
+                if (doc.isArchived) {
+                    homeViewModel.restoreDocument(doc.id)
+                } else {
+                    homeViewModel.archiveDocument(doc.id)
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                ListItem(
-                    headlineContent = { Text("Open Details") },
-                    leadingContent = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            val id = doc.id
-                            contextualDoc = null
-                            onNavigateToDocument(id)
-                        }
-                )
-
-                ListItem(
-                    headlineContent = { Text("Share Document") },
-                    supportingContent = { Text("Send via WhatsApp, Drive, Email, etc.") },
-                    leadingContent = {
-                        Icon(
-                            imageVector = Icons.Default.Share,
-                            contentDescription = "Share",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            val target = doc
-                            contextualDoc = null
-                            shareDocumentFile(context, target.fileUri, target.mimeType, target.name)
-                        }
-                        .testTag("share_document_context_option")
-                )
-
-                ListItem(
-                    headlineContent = {
-                        Text(if (doc.isFavorite) "Remove from Favorites" else "Add to Favorites")
-                    },
-                    leadingContent = {
-                        Icon(
-                            imageVector = if (doc.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                            contentDescription = null,
-                            tint = if (doc.isFavorite) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            homeViewModel.toggleFavorite(doc.id, doc.isFavorite)
-                            contextualDoc = null
-                        }
-                )
-
-                ListItem(
-                    headlineContent = { Text("Move to Category") },
-                    leadingContent = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.DriveFileMove,
-                            contentDescription = null
-                        )
-                    },
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            showMoveCategoryDialog = true
-                        }
-                )
-
-                ListItem(
-                    headlineContent = { Text("Rename") },
-                    leadingContent = {
-                        Icon(
-                            imageVector = Icons.Default.DriveFileRenameOutline,
-                            contentDescription = null
-                        )
-                    },
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            renameInputText = doc.name
-                            showRenameDialog = true
-                        }
-                )
-
-                ListItem(
-                    headlineContent = {
-                        Text("Delete Document", color = MaterialTheme.colorScheme.error)
-                    },
-                    leadingContent = {
-                        Icon(
-                            Icons.Default.Delete,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    },
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            showDeleteConfirmDialog = true
-                        }
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
+            },
+            onShowFileInfo = { doc ->
+                docForFileInfo = doc
+                showFileInfoSheet = true
+            },
+            onDelete = { doc ->
+                showDeleteConfirmDialog = true
             }
-        }
+        )
+    }
+
+    // File Information Sheet
+    if (showFileInfoSheet && docForFileInfo != null) {
+        FileInfoBottomSheet(
+            document = docForFileInfo!!,
+            onDismiss = {
+                showFileInfoSheet = false
+                docForFileInfo = null
+            }
+        )
+    }
+
+    // Duplicate Import Confirmation Dialog
+    if (duplicatePrompt != null) {
+        val prompt = duplicatePrompt!!
+        AlertDialog(
+            onDismissRequest = { homeViewModel.dismissDuplicatePrompt() },
+            title = { Text("Duplicate Document Detected") },
+            text = {
+                Text("A document with this content already exists in your vault: \"${prompt.duplicateDoc.name}\". Keep both or cancel?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = { homeViewModel.confirmDuplicateImport() }
+                ) {
+                    Text("Import Anyway")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { homeViewModel.dismissDuplicatePrompt() }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     // Move to Category Dialog
@@ -1040,7 +1048,9 @@ fun DocumentsScreen(
         ModalBottomSheet(
             onDismissRequest = { showAddBottomSheet = false },
             sheetState = sheetState,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            containerColor = swiss.paper,
+            contentColor = swiss.ink,
+            shape = SwissArchival.SheetShape,
             modifier = Modifier.testTag("documents_add_bottom_sheet")
         ) {
             Column(
@@ -1059,7 +1069,39 @@ fun DocumentsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                if (categories.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "Category",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        item {
+                            FilterChip(
+                                selected = selectedImportCategoryId == null,
+                                onClick = { selectedImportCategoryId = null },
+                                label = { Text("Auto / Default") }
+                            )
+                        }
+                        items(categories) { cat ->
+                            FilterChip(
+                                selected = selectedImportCategoryId == cat.id,
+                                onClick = {
+                                    selectedImportCategoryId = if (selectedImportCategoryId == cat.id) null else cat.id
+                                },
+                                label = { Text(cat.name) }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 ListItem(
                     headlineContent = { Text("Scan with Camera", fontWeight = FontWeight.SemiBold) },

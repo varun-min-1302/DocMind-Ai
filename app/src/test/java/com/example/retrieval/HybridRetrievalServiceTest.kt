@@ -385,12 +385,16 @@ class HybridRetrievalServiceTest {
             embeddingEngine = realEngine
         )
 
+        val categoryId = database.categoryDao().insertCategory(
+            CategoryEntity(name = "Finance", iconName = "folder", colorHex = "#2196F3")
+        )
+
         // Ingest Document A
         val docId = repository.insertDocument(
             name = "Lease_Contract_2026.pdf",
             mimeType = "application/pdf",
             fileUri = "file:///storage/lease.pdf",
-            categoryId = 1L,
+            categoryId = categoryId,
             extractedText = "Tenant agrees to pay monthly rent on the first day of each calendar month. Security deposit is refundable upon termination.",
             summary = "Residential lease agreement",
             tags = listOf("finance", "lease"),

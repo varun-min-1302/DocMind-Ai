@@ -116,7 +116,7 @@ class Migration2To3Test {
 
         // 2. Open via Room databaseBuilder with MIGRATION_2_3 to migrate from v2 to v3
         val v3Db = Room.databaseBuilder(context, DocMindDatabase::class.java, testDbName)
-            .addMigrations(DocMindDatabase.MIGRATION_1_2, DocMindDatabase.MIGRATION_2_3, DocMindDatabase.MIGRATION_3_4)
+            .addMigrations(DocMindDatabase.MIGRATION_1_2, DocMindDatabase.MIGRATION_2_3, DocMindDatabase.MIGRATION_3_4, DocMindDatabase.MIGRATION_4_5)
             .build()
 
         try {
@@ -224,7 +224,7 @@ class Migration2To3Test {
 
         // Open via Room to trigger MIGRATION_2_3
         val v3Db = Room.databaseBuilder(context, DocMindDatabase::class.java, testDbName)
-            .addMigrations(DocMindDatabase.MIGRATION_1_2, DocMindDatabase.MIGRATION_2_3, DocMindDatabase.MIGRATION_3_4)
+            .addMigrations(DocMindDatabase.MIGRATION_1_2, DocMindDatabase.MIGRATION_2_3, DocMindDatabase.MIGRATION_3_4, DocMindDatabase.MIGRATION_4_5)
             .build()
 
         try {

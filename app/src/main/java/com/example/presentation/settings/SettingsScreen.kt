@@ -97,7 +97,12 @@ import com.example.data.preferences.NotificationPreferences
 import com.example.data.preferences.ThemeMode
 import com.example.data.storage.StorageUtils
 import com.example.domain.model.CategoryItem
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.TopAppBarDefaults
 import com.example.presentation.home.HomeViewModel
+import com.example.ui.theme.SwissArchival
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -166,21 +171,34 @@ fun SettingsScreen(
     var showDiagnosticsDialog by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
 
+    val swiss = SwissArchival.palette
     Scaffold(
         modifier = modifier.testTag("settings_screen"),
+        containerColor = swiss.canvas,
         topBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 1.dp
-            ) {
+            Column(modifier = Modifier.background(swiss.canvas)) {
                 TopAppBar(
-                    title = { Text("Settings & Vault", fontWeight = FontWeight.Bold) },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = swiss.canvas,
+                        titleContentColor = swiss.ink,
+                        navigationIconContentColor = swiss.ink
+                    ),
+                    title = {
+                        Text(
+                            "Settings & Vault",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = swiss.ink
+                            )
+                        )
+                    },
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
                     }
                 )
+                HorizontalDivider(thickness = 0.75.dp, color = swiss.hairline)
             }
         }
     ) { innerPadding ->
@@ -198,9 +216,9 @@ fun SettingsScreen(
             SettingsSectionHeader(title = "Vault Security", icon = Icons.Default.Security)
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                tonalElevation = 1.dp
+                shape = SwissArchival.CardShape,
+                color = SwissArchival.palette.paper,
+                border = BorderStroke(SwissArchival.HairlineWidth, SwissArchival.palette.hairline)
             ) {
                 Column {
                     // Protected status row
@@ -375,9 +393,9 @@ fun SettingsScreen(
             SettingsSectionHeader(title = "Appearance", icon = Icons.Default.Palette)
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                tonalElevation = 1.dp
+                shape = SwissArchival.CardShape,
+                color = SwissArchival.palette.paper,
+                border = BorderStroke(SwissArchival.HairlineWidth, SwissArchival.palette.hairline)
             ) {
                 Column {
                     // Theme Mode
@@ -483,9 +501,9 @@ fun SettingsScreen(
             SettingsSectionHeader(title = "AI & Privacy", icon = Icons.Default.AutoAwesome)
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                tonalElevation = 1.dp
+                shape = SwissArchival.CardShape,
+                color = SwissArchival.palette.paper,
+                border = BorderStroke(SwissArchival.HairlineWidth, SwissArchival.palette.hairline)
             ) {
                 Column {
                     ListItem(
@@ -650,9 +668,9 @@ fun SettingsScreen(
             SettingsSectionHeader(title = "Documents & Search", icon = Icons.Default.Description)
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                tonalElevation = 1.dp
+                shape = SwissArchival.CardShape,
+                color = SwissArchival.palette.paper,
+                border = BorderStroke(SwissArchival.HairlineWidth, SwissArchival.palette.hairline)
             ) {
                 Column {
                     // Document display preferences
@@ -796,9 +814,9 @@ fun SettingsScreen(
             SettingsSectionHeader(title = "Storage & Vault Data", icon = Icons.Default.Folder)
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                tonalElevation = 1.dp
+                shape = SwissArchival.CardShape,
+                color = SwissArchival.palette.paper,
+                border = BorderStroke(SwissArchival.HairlineWidth, SwissArchival.palette.hairline)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Calculated Storage Usage", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -849,59 +867,14 @@ fun SettingsScreen(
             }
 
             // ==========================================
-            // 5. APPEARANCE
-            // ==========================================
-            SettingsSectionHeader(title = "Appearance", icon = Icons.Default.Palette)
-
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                tonalElevation = 1.dp
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Theme Mode", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    val themeModes = listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark")
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        themeModes.forEachIndexed { index, (mode, label) ->
-                            SegmentedButton(
-                                selected = themeMode == mode,
-                                onClick = { homeViewModel.setThemeMode(mode) },
-                                shape = SegmentedButtonDefaults.itemShape(index = index, count = themeModes.size),
-                                icon = { SegmentedButtonDefaults.Icon(active = themeMode == mode) }
-                            ) {
-                                Text(label)
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    HorizontalDivider()
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    ListItem(
-                        headlineContent = { Text("Dynamic Colors (Material You)") },
-                        supportingContent = { Text("Harmonize palette with device wallpaper (Android 12+)") },
-                        trailingContent = {
-                            Switch(
-                                checked = dynamicColor,
-                                onCheckedChange = { homeViewModel.setDynamicColor(it) }
-                            )
-                        }
-                    )
-                }
-            }
-
-            // ==========================================
-            // 6. NOTIFICATIONS
+            // 5. NOTIFICATIONS
             // ==========================================
             SettingsSectionHeader(title = "Notifications", icon = Icons.Default.Notifications)
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                tonalElevation = 1.dp
+                shape = SwissArchival.CardShape,
+                color = SwissArchival.palette.paper,
+                border = BorderStroke(SwissArchival.HairlineWidth, SwissArchival.palette.hairline)
             ) {
                 Column {
                     ListItem(
@@ -962,9 +935,9 @@ fun SettingsScreen(
             SettingsSectionHeader(title = "Diagnostics & System Health", icon = Icons.Default.Info)
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                tonalElevation = 1.dp
+                shape = SwissArchival.CardShape,
+                color = SwissArchival.palette.paper,
+                border = BorderStroke(SwissArchival.HairlineWidth, SwissArchival.palette.hairline)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Vault Subsystem Status", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -1034,9 +1007,9 @@ fun SettingsScreen(
             SettingsSectionHeader(title = "About DocMind AI", icon = Icons.Default.Info)
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
-                tonalElevation = 1.dp
+                shape = SwissArchival.CardShape,
+                color = SwissArchival.palette.paper,
+                border = BorderStroke(SwissArchival.HairlineWidth, SwissArchival.palette.hairline)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Column {
@@ -1556,6 +1529,7 @@ fun SettingsScreen(
 
 @Composable
 private fun SettingsSectionHeader(title: String, icon: ImageVector) {
+    val swiss = SwissArchival.palette
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1564,14 +1538,17 @@ private fun SettingsSectionHeader(title: String, icon: ImageVector) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp)
+            tint = swiss.accent,
+            modifier = Modifier.size(16.dp)
         )
         Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
+            text = title.uppercase(java.util.Locale.getDefault()),
+            style = SwissArchival.monoLabel(
+                color = swiss.inkMuted,
+                fontSizeSp = 10.5f,
+                fontWeight = FontWeight.Bold,
+                letterSpacingSp = 0.9f
+            )
         )
     }
 }

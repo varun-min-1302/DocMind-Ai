@@ -1,6 +1,8 @@
 package com.example.presentation.home
 
+import android.app.Activity
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,6 +16,8 @@ import com.example.data.security.SecurityManager
 import com.example.domain.model.CategoryItem
 import com.example.domain.model.DocumentItem
 import com.example.domain.repository.DocumentRepository
+import com.example.presentation.share.ShareImportManager
+import com.example.presentation.share.ShareImportState
 import com.example.data.preferences.AppColorTheme
 import com.example.data.preferences.AppPreferences
 import com.example.data.preferences.DocumentPreferences
@@ -34,9 +38,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 
+data class DuplicatePromptState(
+    val duplicateDoc: DocumentItem,
+    val pendingSources: List<DocumentSource>,
+    val targetCategoryId: Long?,
+    val onComplete: (List<Long>) -> Unit
+)
 
 data class HomeUiState(
     val recentDocuments: List<DocumentItem> = emptyList(),
@@ -76,6 +88,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val expiringDocuments = repository.getExpiringDocuments()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    val archivedDocuments = repository.getArchivedDocuments()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val appPreferences = AppPreferences.getInstance(application)
     val themeMode = appPreferences.themeMode
     val dynamicColor = appPreferences.dynamicColor
@@ -107,6 +122,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _processingStatus = MutableStateFlow("")
     val processingStatus: StateFlow<String> = _processingStatus.asStateFlow()
+
+    private val _shareImportState = MutableStateFlow<ShareImportState?>(null)
+    val shareImportState: StateFlow<ShareImportState?> = _shareImportState.asStateFlow()
+
+    private val _duplicatePromptState = MutableStateFlow<DuplicatePromptState?>(null)
+    val duplicatePromptState: StateFlow<DuplicatePromptState?> = _duplicatePromptState.asStateFlow()
 
     private val _storageBreakdown = MutableStateFlow(StorageUtils.calculateStorageUsage(application))
     val storageBreakdown: StateFlow<StorageBreakdown> = _storageBreakdown.asStateFlow()
@@ -271,32 +292,55 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun getDocumentsByCategory(categoryId: Long): kotlinx.coroutines.flow.Flow<List<DocumentItem>> {
+        return repository.getDocumentsByCategory(categoryId)
+    }
+
     fun updateDocumentCategory(documentId: Long, newCategoryId: Long) {
         viewModelScope.launch {
-            val doc = allDocuments.value.find { it.id == documentId }
-            if (doc != null) {
-                repository.updateDocument(doc.copy(categoryId = newCategoryId))
+            runCatching {
+                repository.updateDocumentCategory(documentId, newCategoryId)
+            }.onFailure { e ->
+                _processingStatus.value = e.message ?: "Failed to update category"
             }
         }
     }
 
     fun updateDocumentsCategory(documentIds: Set<Long>, newCategoryId: Long) {
         viewModelScope.launch {
-            documentIds.forEach { id ->
-                val doc = allDocuments.value.find { it.id == id }
-                if (doc != null) {
-                    repository.updateDocument(doc.copy(categoryId = newCategoryId))
+            runCatching {
+                documentIds.forEach { id ->
+                    repository.updateDocumentCategory(id, newCategoryId)
                 }
+            }.onFailure { e ->
+                _processingStatus.value = e.message ?: "Failed to update categories"
             }
         }
     }
 
-    fun renameDocument(documentId: Long, newName: String) {
+    fun archiveDocument(documentId: Long) {
         viewModelScope.launch {
-            val doc = allDocuments.value.find { it.id == documentId }
-            if (doc != null && newName.isNotBlank()) {
-                repository.updateDocument(doc.copy(name = newName.trim()))
-            }
+            repository.archiveDocument(documentId)
+        }
+    }
+
+    fun restoreDocument(documentId: Long) {
+        viewModelScope.launch {
+            repository.restoreDocument(documentId)
+        }
+    }
+
+    fun renameDocument(documentId: Long, newName: String, onResult: (Result<Unit>) -> Unit = {}) {
+        viewModelScope.launch {
+            val res = repository.renameDocument(documentId, newName)
+            onResult(res)
+        }
+    }
+
+    fun copyDocument(documentId: Long, newName: String? = null, onResult: (Result<Long>) -> Unit = {}) {
+        viewModelScope.launch {
+            val res = repository.copyDocument(documentId, newName)
+            onResult(res)
         }
     }
 
@@ -306,22 +350,72 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun confirmDuplicateImport() {
+        val state = _duplicatePromptState.value ?: return
+        _duplicatePromptState.value = null
+        processMultipleDocuments(
+            sources = state.pendingSources,
+            targetCategoryId = state.targetCategoryId,
+            allowDuplicates = true,
+            onComplete = state.onComplete
+        )
+    }
+
+    fun dismissDuplicatePrompt() {
+        _duplicatePromptState.value = null
+    }
+
+    private fun computeSha256ForSource(source: DocumentSource): String = runCatching {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        getApplication<Application>().contentResolver.openInputStream(source.uri)?.use { input ->
+            val buffer = ByteArray(8192)
+            var bytesRead = input.read(buffer)
+            while (bytesRead != -1) {
+                digest.update(buffer, 0, bytesRead)
+                bytesRead = input.read(buffer)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }.getOrDefault("")
+
     fun processNewDocument(
         sourceUri: Uri,
         fileName: String,
         mimeType: String,
+        targetCategoryId: Long? = null,
         onComplete: (Long) -> Unit
     ) = processNewDocument(
         source = DocumentSource.PickedFile(sourceUri, fileName, mimeType),
+        targetCategoryId = targetCategoryId,
         onComplete = onComplete
     )
 
     fun processMultipleDocuments(
         sources: List<DocumentSource>,
+        targetCategoryId: Long? = null,
+        allowDuplicates: Boolean = false,
         onComplete: (List<Long>) -> Unit = {}
     ) {
         if (sources.isEmpty()) return
         viewModelScope.launch {
+            if (!allowDuplicates) {
+                for (source in sources) {
+                    val hash = withContext(Dispatchers.IO) { computeSha256ForSource(source) }
+                    if (hash.isNotBlank()) {
+                        val existing = repository.findDocumentByContentHash(hash)
+                        if (existing != null) {
+                            _duplicatePromptState.value = DuplicatePromptState(
+                                duplicateDoc = existing,
+                                pendingSources = sources,
+                                targetCategoryId = targetCategoryId,
+                                onComplete = onComplete
+                            )
+                            return@launch
+                        }
+                    }
+                }
+            }
+
             if (!importMutex.tryLock()) {
                 _processingStatus.value = "Another document is already being processed."
                 return@launch
@@ -332,7 +426,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 sources.forEachIndexed { index, source ->
                     val filePrefix = if (total > 1) "[${index + 1}/$total] ${source.fileName}: " else ""
-                    val result = ingestionManager.ingest(source) { status ->
+                    val result = ingestionManager.ingest(source = source, targetCategoryId = targetCategoryId) { status ->
                         _processingStatus.value = "$filePrefix$status"
                     }
                     result.onSuccess { res ->
@@ -365,10 +459,76 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun processNewDocument(
         source: DocumentSource,
+        targetCategoryId: Long? = null,
         onComplete: (Long) -> Unit
     ) {
-        processMultipleDocuments(listOf(source)) { ids ->
+        processMultipleDocuments(listOf(source), targetCategoryId = targetCategoryId) { ids ->
             if (ids.isNotEmpty()) onComplete(ids.first())
+        }
+    }
+
+    fun handleShareIntent(intent: Intent, isColdShare: Boolean) {
+        if (!ShareImportManager.isShareIntent(intent)) return
+        val items = ShareImportManager.extractSharedItems(getApplication(), intent)
+        if (items.isNotEmpty()) {
+            _shareImportState.value = ShareImportState(
+                items = items,
+                isColdShare = isColdShare
+            )
+        }
+    }
+
+    fun clearShareImport(activity: Activity? = null) {
+        val current = _shareImportState.value
+        if (current != null) {
+            ShareImportManager.cleanupTemporaryFiles(current.items)
+            _shareImportState.value = null
+            if (current.isColdShare) {
+                activity?.finish()
+            }
+        }
+    }
+
+    fun confirmShareImport(
+        targetCategoryId: Long,
+        onComplete: (Long, List<Long>) -> Unit
+    ) {
+        val state = _shareImportState.value ?: return
+        if (state.items.isEmpty()) return
+        if (targetCategoryId <= 0) {
+            _shareImportState.value = state.copy(error = "Please select a valid category.")
+            return
+        }
+
+        viewModelScope.launch {
+            _shareImportState.value = state.copy(
+                isImporting = true,
+                statusMessage = "Preparing document...",
+                error = null
+            )
+            val sources = state.items.map { item ->
+                DocumentSource.SharedFile(
+                    uri = item.uri,
+                    fileName = item.displayName,
+                    mimeType = item.mimeType,
+                    temporaryFile = item.temporaryFile
+                )
+            }
+
+            processMultipleDocuments(
+                sources = sources,
+                targetCategoryId = targetCategoryId
+            ) { createdDocIds ->
+                if (createdDocIds.isNotEmpty()) {
+                    _shareImportState.value = null
+                    onComplete(targetCategoryId, createdDocIds)
+                } else {
+                    _shareImportState.value = state.copy(
+                        isImporting = false,
+                        error = _processingStatus.value.ifBlank { "Failed to import selected document(s)." }
+                    )
+                }
+            }
         }
     }
 

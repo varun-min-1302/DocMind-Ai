@@ -35,6 +35,7 @@ import android.net.Uri
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import com.example.data.ingestion.DocumentFileUtils
 import java.io.File
 import java.util.Locale
 
@@ -136,6 +137,18 @@ class DocumentRepositoryImpl(
     override fun getFavoriteDocuments(): Flow<List<DocumentItem>> {
         return combine(
             documentDao.getFavoriteDocuments(),
+            categoryDao.getAllCategories(),
+            documentDao.getAllTagsFlow()
+        ) { docs, categories, tags ->
+            val catMap = categories.associateBy { it.id }
+            val tagsMap = tags.groupBy({ it.documentId }, { it.tag })
+            docs.map { it.toDomain(catMap[it.categoryId], tagsMap[it.id] ?: emptyList()) }
+        }
+    }
+
+    override fun getArchivedDocuments(): Flow<List<DocumentItem>> {
+        return combine(
+            documentDao.getArchivedDocuments(),
             categoryDao.getAllCategories(),
             documentDao.getAllTagsFlow()
         ) { docs, categories, tags ->
@@ -355,7 +368,8 @@ class DocumentRepositoryImpl(
         issueDate: Long?,
         expiryDate: Long?,
         fileSize: Long,
-        pageTexts: List<String>
+        pageTexts: List<String>,
+        contentHash: String?
     ): Long {
         val insertBlock: suspend () -> Long = {
             val targetCategoryId = resolveCategoryId(categoryId)
@@ -373,6 +387,8 @@ class DocumentRepositoryImpl(
                 summary = summary,
                 extractedText = extractedText,
                 isFavorite = false,
+                isArchived = false,
+                contentHash = contentHash,
                 issueDate = issueDate,
                 expiryDate = expiryDate,
                 processingStatus = "COMPLETED"
@@ -428,10 +444,10 @@ class DocumentRepositoryImpl(
     private suspend fun resolveCategoryId(requestedId: Long): Long {
         if (requestedId > 0) {
             val existing = categoryDao.getCategoryById(requestedId)
-            if (existing != null) {
-                return existing.id
-            }
+                ?: throw IllegalArgumentException("The selected category (ID: $requestedId) does not exist or was deleted.")
+            return existing.id
         }
+        // If targetCategoryId was not supplied (requestedId <= 0), use the intentional default-category behavior:
         val allCategories = categoryDao.getAllCategoriesDirect()
         if (allCategories.isNotEmpty()) {
             return allCategories.first().id
@@ -448,6 +464,12 @@ class DocumentRepositoryImpl(
         )
     }
 
+    override suspend fun updateDocumentCategory(documentId: Long, newCategoryId: Long) {
+        val category = categoryDao.getCategoryById(newCategoryId)
+            ?: throw IllegalArgumentException("Cannot move document: target category (ID: $newCategoryId) does not exist.")
+        documentDao.updateDocumentCategory(documentId, category.id)
+    }
+
     override suspend fun updateDocument(document: DocumentItem) {
         val entity = DocumentEntity(
             id = document.id,
@@ -462,6 +484,8 @@ class DocumentRepositoryImpl(
             summary = document.summary,
             extractedText = document.extractedText,
             isFavorite = document.isFavorite,
+            isArchived = document.isArchived,
+            contentHash = document.contentHash,
             issueDate = document.issueDate,
             expiryDate = document.expiryDate,
             processingStatus = document.processingStatus
@@ -470,11 +494,153 @@ class DocumentRepositoryImpl(
     }
 
     override suspend fun deleteDocument(id: Long) {
-        documentDao.deleteDocumentById(id)
+        val doc = documentDao.getDocumentByIdDirect(id)
+        val deleteBlock: suspend () -> Unit = {
+            documentDao.deleteTagsForDocument(id)
+            documentDao.deleteChunksForDocument(id)
+            documentDao.deleteDocumentById(id)
+        }
+        if (database != null) {
+            database.withTransaction { deleteBlock() }
+        } else {
+            deleteBlock()
+        }
+
+        if (doc != null) {
+            runCatching {
+                val uri = Uri.parse(doc.fileUri)
+                if (uri.scheme == "file") {
+                    val file = uri.path?.let { File(it) }
+                    if (file != null && file.exists()) {
+                        file.delete()
+                    }
+                }
+            }
+        }
     }
 
     override suspend fun toggleFavorite(id: Long, isFavorite: Boolean) {
         documentDao.updateFavorite(id, isFavorite)
+    }
+
+    override suspend fun archiveDocument(id: Long) {
+        documentDao.updateArchived(id, true)
+    }
+
+    override suspend fun restoreDocument(id: Long) {
+        documentDao.updateArchived(id, false)
+    }
+
+    override suspend fun renameDocument(documentId: Long, newName: String): Result<Unit> = runCatching {
+        val cleanName = newName.trim()
+        if (cleanName.isBlank()) {
+            throw IllegalArgumentException("Document name cannot be empty.")
+        }
+        val doc = documentDao.getDocumentByIdDirect(documentId)
+            ?: throw IllegalArgumentException("Document with ID $documentId does not exist.")
+
+        val originalExt = doc.name.substringAfterLast('.', "").ifBlank {
+            doc.fileUri.substringAfterLast('.', "")
+        }
+        val sanitizedName = DocumentFileUtils.sanitizeDisplayName(cleanName, originalExt)
+
+        var newFileUri = doc.fileUri
+        val uri = Uri.parse(doc.fileUri)
+        if (uri.scheme == "file") {
+            val oldFile = uri.path?.let { File(it) }
+            if (oldFile != null && oldFile.exists()) {
+                val parentDir = oldFile.parentFile
+                if (parentDir != null) {
+                    val safeStorageName = DocumentFileUtils.sanitizeStorageFileName(sanitizedName, originalExt)
+                    val targetFile = File(parentDir, "${System.currentTimeMillis()}_$safeStorageName")
+                    if (oldFile.renameTo(targetFile)) {
+                        newFileUri = Uri.fromFile(targetFile).toString()
+                    }
+                }
+            }
+        }
+
+        documentDao.updateDocumentName(
+            id = documentId,
+            newName = sanitizedName,
+            newFileUri = newFileUri
+        )
+    }
+
+    override suspend fun copyDocument(documentId: Long, newName: String?): Result<Long> = runCatching {
+        val original = documentDao.getDocumentByIdDirect(documentId)
+            ?: throw IllegalArgumentException("Document with ID $documentId does not exist.")
+
+        val originalExt = original.name.substringAfterLast('.', "").ifBlank {
+            original.fileUri.substringAfterLast('.', "")
+        }
+        val baseName = if (!newName.isNullOrBlank()) {
+            DocumentFileUtils.sanitizeDisplayName(newName.trim(), originalExt)
+        } else {
+            val nameWithoutExt = original.name.substringBeforeLast('.')
+            if (originalExt.isNotBlank()) "Copy of $nameWithoutExt.$originalExt" else "Copy of ${original.name}"
+        }
+
+        var copiedFileUri = original.fileUri
+        val uri = Uri.parse(original.fileUri)
+        if (uri.scheme == "file") {
+            val srcFile = uri.path?.let { File(it) }
+            if (srcFile != null && srcFile.exists()) {
+                val destDir = srcFile.parentFile ?: File(srcFile.path).parentFile
+                val destFile = File(destDir, "copy_${System.currentTimeMillis()}_${srcFile.name}")
+                srcFile.copyTo(destFile, overwrite = true)
+                copiedFileUri = Uri.fromFile(destFile).toString()
+            }
+        }
+
+        val originalTags = documentDao.getTagsForDocumentDirect(documentId)
+        val originalChunks = documentDao.getChunksForDocument(documentId)
+
+        val copyBlock: suspend () -> Long = {
+            val now = System.currentTimeMillis()
+            val newDoc = original.copy(
+                id = 0L,
+                name = baseName,
+                fileUri = copiedFileUri,
+                createdAt = now,
+                modifiedAt = now,
+                isFavorite = false,
+                isArchived = false
+            )
+            val newDocId = documentDao.insertDocument(newDoc)
+
+            originalTags.forEach { tag ->
+                documentDao.insertTag(DocumentTagEntity(documentId = newDocId, tag = tag))
+            }
+
+            val newChunks = originalChunks.map { chunk ->
+                chunk.copy(
+                    id = 0L,
+                    documentId = newDocId,
+                    createdAt = now,
+                    updatedAt = now
+                )
+            }
+            if (newChunks.isNotEmpty()) {
+                documentDao.insertChunks(newChunks)
+            }
+            embeddingScheduler?.scheduleDocumentIndexing(newDocId)
+            newDocId
+        }
+
+        if (database != null) {
+            database.withTransaction { copyBlock() }
+        } else {
+            copyBlock()
+        }
+    }
+
+    override suspend fun findDocumentByContentHash(hash: String): DocumentItem? {
+        if (hash.isBlank()) return null
+        val entity = documentDao.findDocumentByContentHash(hash) ?: return null
+        val cat = categoryDao.getCategoryById(entity.categoryId)
+        val tags = documentDao.getTagsForDocumentDirect(entity.id)
+        return entity.toDomain(cat, tags)
     }
 
     override fun getAllCategories(): Flow<List<CategoryItem>> {
@@ -533,6 +699,19 @@ class DocumentRepositoryImpl(
     }
 
     override suspend fun deleteCategory(id: Long) {
+        val remaining = categoryDao.getAllCategoriesDirect().filter { it.id != id }
+        val fallbackCategory = remaining.firstOrNull() ?: run {
+            val newId = categoryDao.insertCategory(
+                CategoryEntity(
+                    name = "General",
+                    iconName = "folder",
+                    colorHex = "#616161",
+                    normalizedName = "general"
+                )
+            )
+            categoryDao.getCategoryById(newId)!!
+        }
+        documentDao.reassignCategory(oldCategoryId = id, newCategoryId = fallbackCategory.id)
         categoryDao.deleteCategory(id)
     }
 
@@ -760,6 +939,8 @@ class DocumentRepositoryImpl(
             summary = summary,
             extractedText = extractedText,
             isFavorite = isFavorite,
+            isArchived = isArchived,
+            contentHash = contentHash,
             issueDate = issueDate,
             expiryDate = expiryDate,
             processingStatus = processingStatus,
