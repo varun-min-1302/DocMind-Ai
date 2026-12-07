@@ -27,7 +27,7 @@ An Android-first private document vault with on-device OCR, semantic search, gro
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/vault_documents.png" width="280" alt="DocMind Documents Archive with Liquid Glass Nav" /> | <img src="docs/screenshots/vault_search.png" width="280" alt="Hybrid Lexical and Semantic Search" /> | <img src="docs/screenshots/vault_ai_assistant.png" width="280" alt="Ask Vault Grounded AI Assistant" /> |
 
-| Collections & Folders | Vault Security & Appearance | Brand Identity · Indexed Monogram |
+| Collections & Folders | Vault Security & Appearance |
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/vault_categories.png" width="280" alt="Archival Collections and Categories" /> | <img src="docs/screenshots/vault_settings_security.png" width="280" alt="Vault Security, Biometrics, and Swiss Themes" /> 
 
