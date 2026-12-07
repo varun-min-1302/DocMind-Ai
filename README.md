@@ -29,7 +29,7 @@ An Android-first private document vault with on-device OCR, semantic search, gro
 
 | Collections & Folders | Vault Security & Appearance | Brand Identity · Indexed Monogram |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/vault_categories.png" width="280" alt="Archival Collections and Categories" /> | <img src="docs/screenshots/vault_settings_security.png" width="280" alt="Vault Security, Biometrics, and Swiss Themes" /> | <img src="docs/screenshots/vault_logo_concept.png" width="280" alt="DocMind Indexed Monogram Adaptive Logo" /> |
+| <img src="docs/screenshots/vault_categories.png" width="280" alt="Archival Collections and Categories" /> | <img src="docs/screenshots/vault_settings_security.png" width="280" alt="Vault Security, Biometrics, and Swiss Themes" /> 
 
 ---
 
