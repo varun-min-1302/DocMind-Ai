@@ -277,14 +277,19 @@ fun DocumentsScreen(
                         title = {
                             Text(
                                 text = "${selectedDocIds.size} selected",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         },
                         navigationIcon = {
                             IconButton(
                                 onClick = { selectedDocIds = emptySet() },
-                                modifier = Modifier.testTag("selection_clear_button")
+                                modifier = Modifier.size(40.dp).testTag("selection_clear_button")
                             ) {
                                 Icon(Icons.Default.Close, contentDescription = "Clear selection")
                             }
@@ -300,12 +305,13 @@ fun DocumentsScreen(
                                     }
                                 },
                                 modifier = Modifier
-                                    .testTag("selection_toggle_all_button")
+                                    .size(38.dp)
                                     .testTag("document_selection")
                             ) {
                                 Icon(
                                     imageVector = if (allFilteredSelected) Icons.Default.Deselect else Icons.Default.SelectAll,
-                                    contentDescription = if (allFilteredSelected) "Deselect all" else "Select all"
+                                    contentDescription = if (allFilteredSelected) "Deselect all" else "Select all",
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
 
@@ -314,9 +320,9 @@ fun DocumentsScreen(
                                     val selectedDocs = filteredDocs.filter { it.id in selectedDocIds }
                                     shareMultipleDocumentFiles(context, selectedDocs)
                                 },
-                                modifier = Modifier.testTag("selection_batch_share_button")
+                                modifier = Modifier.size(38.dp).testTag("selection_batch_share_button")
                             ) {
-                                Icon(Icons.Default.Share, contentDescription = "Share selected")
+                                Icon(Icons.Default.Share, contentDescription = "Share selected", modifier = Modifier.size(20.dp))
                             }
 
                             val anyNotFav = filteredDocs.any { it.id in selectedDocIds && !it.isFavorite }
@@ -324,33 +330,36 @@ fun DocumentsScreen(
                                 onClick = {
                                     homeViewModel.toggleFavoriteBatch(selectedDocIds, anyNotFav)
                                 },
-                                modifier = Modifier.testTag("selection_batch_favorite_button")
+                                modifier = Modifier.size(38.dp).testTag("selection_batch_favorite_button")
                             ) {
                                 Icon(
                                     imageVector = if (anyNotFav) Icons.Filled.Star else Icons.Outlined.StarBorder,
                                     contentDescription = if (anyNotFav) "Add selected to favorites" else "Remove selected from favorites",
-                                    tint = if (!anyNotFav) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurface
+                                    tint = if (!anyNotFav) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
 
                             IconButton(
                                 onClick = { showBatchMoveCategoryDialog = true },
-                                modifier = Modifier.testTag("selection_batch_move_button")
+                                modifier = Modifier.size(38.dp).testTag("selection_batch_move_button")
                             ) {
                                 Icon(
                                     Icons.Default.Folder,
-                                    contentDescription = "Move selected to category"
+                                    contentDescription = "Move selected to category",
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
 
                             IconButton(
                                 onClick = { showBatchDeleteDialog = true },
-                                modifier = Modifier.testTag("selection_batch_delete_button")
+                                modifier = Modifier.size(38.dp).testTag("selection_batch_delete_button")
                             ) {
                                 Icon(
                                     Icons.Default.Delete,
                                     contentDescription = "Delete selected",
-                                    tint = MaterialTheme.colorScheme.error
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -390,9 +399,7 @@ fun DocumentsScreen(
                         actions = {
                             IconButton(
                                 onClick = { onNavigateToSearch(null) },
-                                modifier = Modifier
-                                    .testTag("documents_search_button")
-                                    .testTag("documents_search")
+                                modifier = Modifier.testTag("documents_search")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Search,
@@ -403,9 +410,7 @@ fun DocumentsScreen(
 
                             IconButton(
                                 onClick = { isGridView = !isGridView },
-                                modifier = Modifier
-                                    .testTag("view_mode_toggle_button")
-                                    .testTag("documents_view_toggle")
+                                modifier = Modifier.testTag("documents_view_toggle")
                             ) {
                                 Icon(
                                     imageVector = if (isGridView) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
@@ -533,7 +538,6 @@ fun DocumentsScreen(
                         .navigationBarsPadding()
                         .padding(bottom = 82.dp)
                         .sizeIn(minWidth = 56.dp, minHeight = 56.dp)
-                        .testTag("documents_add_fab")
                         .testTag("add_document_fab")
                 ) {
                     Icon(Icons.Default.Add, contentDescription = "Add Document")

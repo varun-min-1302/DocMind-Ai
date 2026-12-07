@@ -1660,21 +1660,7 @@ fun openDocumentFile(context: Context, fileUri: String, mimeType: String, docNam
 }
 
 fun shareDocumentFile(context: Context, fileUri: String, mimeType: String, docName: String = "Document") {
-    try {
-        val contentUri = DocumentFileUtils.prepareShareableUri(context, fileUri, docName, mimeType)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = mimeType.ifBlank { "*/*" }
-            putExtra(Intent.EXTRA_STREAM, contentUri)
-            putExtra(Intent.EXTRA_TITLE, docName)
-            putExtra(Intent.EXTRA_SUBJECT, docName)
-            putExtra(Intent.EXTRA_TEXT, "Sharing '$docName' from DocMind AI")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        val chooser = Intent.createChooser(intent, "Share $docName via...")
-        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(chooser)
-    } catch (e: Exception) {
+    DocumentFileUtils.shareDocumentFile(context, fileUri, mimeType, docName).onFailure { e ->
         Toast.makeText(
             context,
             "Cannot share document: ${e.localizedMessage ?: "No compatible app found"}",
@@ -1691,21 +1677,35 @@ fun shareMultipleDocumentFiles(context: Context, documents: List<DocumentItem>) 
         return
     }
     try {
-        val uris = ArrayList<Uri>()
+        val uris = ArrayList<Uri>(documents.size)
+        val mimeTypes = LinkedHashSet<String>()
         documents.forEach { doc ->
             val contentUri = DocumentFileUtils.prepareShareableUri(context, doc.fileUri, doc.name, doc.mimeType)
             uris.add(contentUri)
+            if (doc.mimeType.isNotBlank()) mimeTypes.add(doc.mimeType)
+        }
+
+        val commonType = if (mimeTypes.size == 1) mimeTypes.first() else "*/*"
+        val clip = android.content.ClipData.newRawUri("Documents", uris.first()).apply {
+            for (i in 1 until uris.size) {
+                addItem(android.content.ClipData.Item(uris[i]))
+            }
         }
 
         val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-            type = "*/*"
+            type = commonType
+            if (mimeTypes.size > 1) {
+                putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes.toTypedArray())
+            }
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
             putExtra(Intent.EXTRA_SUBJECT, "Sharing ${documents.size} documents")
-            putExtra(Intent.EXTRA_TEXT, "Sharing ${documents.size} documents from DocMind AI")
+            clipData = clip
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(intent, "Share ${documents.size} documents via...")
-        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val chooser = Intent.createChooser(intent, "Share ${documents.size} documents").apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         context.startActivity(chooser)
     } catch (e: Exception) {
         Toast.makeText(

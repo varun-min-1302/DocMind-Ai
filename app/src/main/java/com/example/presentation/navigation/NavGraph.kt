@@ -380,6 +380,7 @@ internal fun LiquidGlassBottomNavBar(
 
     Box(
         modifier = modifier
+            .padding(horizontal = 16.dp)
             .width(308.dp)
             .height(56.dp)
     ) {
