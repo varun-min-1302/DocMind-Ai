@@ -74,7 +74,10 @@ import com.example.presentation.documents.DocumentGroupingUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -88,10 +91,18 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import kotlinx.coroutines.launch
+import com.example.domain.model.CategoryItem
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -1497,4 +1508,241 @@ fun FilesDocumentGridTile(
             }
         }
     }
+}
+
+/**
+ * Prompts the user to pick or create a category before ingesting picked files/photos,
+ * avoiding silent fallback to "General" when no category was pre-selected.
+ */
+@Composable
+fun ImportCategoryPickerDialog(
+    fileCount: Int,
+    categories: List<CategoryItem>,
+    onSelectCategory: (Long?) -> Unit,
+    onCreateCategory: suspend (String) -> Result<Long>,
+    onDismiss: () -> Unit
+) {
+    val swiss = SwissArchival.palette
+    val scope = rememberCoroutineScope()
+    var newCategoryName by remember { mutableStateOf("") }
+    var isCreating by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = swiss.paper,
+        title = {
+            Text(
+                text = "Save ${if (fileCount == 1) "file" else "$fileCount files"} to category",
+                color = swiss.ink,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = if (categories.isEmpty()) {
+                        "Create a category for this upload, or save to Default."
+                    } else {
+                        "Choose an existing folder or create a new one:"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = swiss.inkSecondary
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                categories.forEach { category ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(enabled = !isCreating) { onSelectCategory(category.id) }
+                            .padding(vertical = 10.dp, horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CategoryIcon(
+                            iconName = category.iconName,
+                            tint = swiss.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = category.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = swiss.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = newCategoryName,
+                    onValueChange = {
+                        newCategoryName = it
+                        errorMsg = null
+                    },
+                    label = { Text("New category name") },
+                    singleLine = true,
+                    isError = errorMsg != null,
+                    supportingText = errorMsg?.let { msg -> { Text(msg) } },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("import_new_category_input")
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        val trimmed = newCategoryName.trim()
+                        if (trimmed.isEmpty()) {
+                            errorMsg = "Enter a category name"
+                            return@Button
+                        }
+                        isCreating = true
+                        scope.launch {
+                            val res = onCreateCategory(trimmed)
+                            isCreating = false
+                            res.onSuccess { catId ->
+                                onSelectCategory(catId)
+                            }.onFailure { err ->
+                                errorMsg = err.localizedMessage ?: "Failed to create category"
+                            }
+                        }
+                    },
+                    enabled = !isCreating && newCategoryName.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = swiss.accent,
+                        contentColor = swiss.onAccent
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (isCreating) "Creating..." else "Create & Save Here")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSelectCategory(null) },
+                enabled = !isCreating
+            ) {
+                Text("Auto / General", color = swiss.inkSecondary)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isCreating) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+/**
+ * Lightweight Move-to-Category dialog rendered after closing the bottom sheet so there is
+ * zero dual-window scrim contention.
+ */
+@Composable
+fun MoveCategoryDialog(
+    title: String,
+    subtitle: String,
+    currentCategoryId: Long?,
+    categories: List<CategoryItem>,
+    onSelectCategory: (Long) -> Unit,
+    onCreateCategory: (suspend (String) -> Result<Long>)? = null,
+    onDismiss: () -> Unit
+) {
+    val swiss = SwissArchival.palette
+    val scope = rememberCoroutineScope()
+    var newCategoryName by remember { mutableStateOf("") }
+    var isCreating by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = swiss.paper,
+        title = { Text(title, color = swiss.ink, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 340.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = swiss.inkSecondary
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                categories.forEach { category ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(enabled = !isCreating) { onSelectCategory(category.id) }
+                            .padding(vertical = 8.dp, horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = currentCategoryId == category.id,
+                            onClick = null
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = category.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (currentCategoryId == category.id) FontWeight.Bold else FontWeight.Normal,
+                            color = swiss.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (onCreateCategory != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = newCategoryName,
+                            onValueChange = { newCategoryName = it },
+                            placeholder = { Text("New category") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilledTonalButton(
+                            onClick = {
+                                val trimmed = newCategoryName.trim()
+                                if (trimmed.isEmpty()) return@FilledTonalButton
+                                isCreating = true
+                                scope.launch {
+                                    val res = onCreateCategory(trimmed)
+                                    isCreating = false
+                                    res.onSuccess { newId -> onSelectCategory(newId) }
+                                }
+                            },
+                            enabled = !isCreating && newCategoryName.isNotBlank()
+                        ) {
+                            Text("Add")
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }

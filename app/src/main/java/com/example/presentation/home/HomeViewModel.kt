@@ -299,7 +299,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun updateDocumentCategory(documentId: Long, newCategoryId: Long) {
         viewModelScope.launch {
             runCatching {
-                repository.updateDocumentCategory(documentId, newCategoryId)
+                withContext(Dispatchers.IO) {
+                    repository.updateDocumentCategory(documentId, newCategoryId)
+                }
             }.onFailure { e ->
                 _processingStatus.value = e.message ?: "Failed to update category"
             }
@@ -309,8 +311,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun updateDocumentsCategory(documentIds: Set<Long>, newCategoryId: Long) {
         viewModelScope.launch {
             runCatching {
-                documentIds.forEach { id ->
-                    repository.updateDocumentCategory(id, newCategoryId)
+                withContext(Dispatchers.IO) {
+                    documentIds.forEach { id ->
+                        repository.updateDocumentCategory(id, newCategoryId)
+                    }
                 }
             }.onFailure { e ->
                 _processingStatus.value = e.message ?: "Failed to update categories"

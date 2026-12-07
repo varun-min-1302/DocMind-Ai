@@ -97,6 +97,8 @@ import com.example.presentation.components.CategoryIcon
 import com.example.presentation.components.DocumentActionBottomSheet
 import com.example.presentation.components.DocumentThumbnailView
 import com.example.presentation.components.FileInfoBottomSheet
+import com.example.presentation.components.ImportCategoryPickerDialog
+import com.example.presentation.components.MoveCategoryDialog
 import com.example.presentation.components.ProcessingIndicator
 import com.example.presentation.components.UpdateBanner
 import com.example.presentation.components.UpdateDetailsDialog
@@ -144,6 +146,8 @@ fun HomeScreen(
     var selectedTargetCategory by remember { mutableStateOf<CategoryItem?>(null) }
     var showUpdateDetailsDialog by remember { mutableStateOf(false) }
     var contextualDoc by remember { mutableStateOf<DocumentItem?>(null) }
+    var docForMove by remember { mutableStateOf<DocumentItem?>(null) }
+    var pendingImportSources by remember { mutableStateOf<List<DocumentSource>?>(null) }
     var showFileInfoSheet by remember { mutableStateOf(false) }
     var docForFileInfo by remember { mutableStateOf<DocumentItem?>(null) }
     var showRenameDialog by remember { mutableStateOf(false) }
@@ -218,10 +222,14 @@ fun HomeScreen(
                 val mimeType = DocumentFileUtils.resolveMimeType(context, uri, fileName)
                 DocumentSource.PickedFile(uri, fileName, mimeType)
             }
-            viewModel.processMultipleDocuments(sources, targetCategoryId = selectedTargetCategory?.id) { createdIds ->
-                if (createdIds.size == 1) {
-                    onNavigateToDocument(createdIds.first())
+            if (selectedTargetCategory != null) {
+                viewModel.processMultipleDocuments(sources, targetCategoryId = selectedTargetCategory?.id) { createdIds ->
+                    if (createdIds.size == 1) {
+                        onNavigateToDocument(createdIds.first())
+                    }
                 }
+            } else {
+                pendingImportSources = sources
             }
         }
     }
@@ -245,10 +253,14 @@ fun HomeScreen(
                     mimeType = mimeType
                 )
             }
-            viewModel.processMultipleDocuments(sources, targetCategoryId = selectedTargetCategory?.id) { createdIds ->
-                if (createdIds.size == 1) {
-                    onNavigateToDocument(createdIds.first())
+            if (selectedTargetCategory != null) {
+                viewModel.processMultipleDocuments(sources, targetCategoryId = selectedTargetCategory?.id) { createdIds ->
+                    if (createdIds.size == 1) {
+                        onNavigateToDocument(createdIds.first())
+                    }
                 }
+            } else {
+                pendingImportSources = sources
             }
         }
     }
@@ -1027,7 +1039,9 @@ fun HomeScreen(
                 renameInputText = target.name
                 showRenameDialog = true
             },
-            onMove = { _ ->
+            onMove = { target ->
+                docForMove = target
+                contextualDoc = null
                 showMoveCategoryDialog = true
             },
             onCopy = { target ->
@@ -1066,53 +1080,40 @@ fun HomeScreen(
         )
     }
 
-    if (showMoveCategoryDialog && contextualDoc != null) {
-        val targetDoc = contextualDoc!!
-        AlertDialog(
-            onDismissRequest = { showMoveCategoryDialog = false },
-            containerColor = swiss.paper,
-            title = { Text("Move to Category", color = swiss.ink) },
-            text = {
-                Column {
-                    Text(
-                        text = "Select a category for '${targetDoc.name}':",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = swiss.inkSecondary
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    categories.forEach { category ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    showMoveCategoryDialog = false
-                                    contextualDoc = null
-                                    viewModel.updateDocumentCategory(targetDoc.id, category.id)
-                                }
-                                .padding(vertical = 10.dp, horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = targetDoc.categoryId == category.id,
-                                onClick = null
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = category.name,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (targetDoc.categoryId == category.id) FontWeight.Bold else FontWeight.Normal,
-                                color = swiss.ink
-                            )
-                        }
+    if (pendingImportSources != null) {
+        val sourcesToImport = pendingImportSources!!
+        ImportCategoryPickerDialog(
+            fileCount = sourcesToImport.size,
+            categories = categories,
+            onSelectCategory = { chosenCategoryId ->
+                pendingImportSources = null
+                viewModel.processMultipleDocuments(sourcesToImport, targetCategoryId = chosenCategoryId) { createdIds ->
+                    if (createdIds.size == 1) {
+                        onNavigateToDocument(createdIds.first())
                     }
                 }
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showMoveCategoryDialog = false }) {
-                    Text("Cancel")
-                }
+            onCreateCategory = { name -> viewModel.createCategory(name) },
+            onDismiss = { pendingImportSources = null }
+        )
+    }
+
+    if (showMoveCategoryDialog && docForMove != null) {
+        val targetDoc = docForMove!!
+        MoveCategoryDialog(
+            title = "Move to Category",
+            subtitle = "Select a category for '${targetDoc.name}':",
+            currentCategoryId = targetDoc.categoryId,
+            categories = categories,
+            onSelectCategory = { categoryId ->
+                showMoveCategoryDialog = false
+                docForMove = null
+                viewModel.updateDocumentCategory(targetDoc.id, categoryId)
+            },
+            onCreateCategory = { name -> viewModel.createCategory(name) },
+            onDismiss = {
+                showMoveCategoryDialog = false
+                docForMove = null
             }
         )
     }

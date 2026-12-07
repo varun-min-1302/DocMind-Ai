@@ -44,6 +44,7 @@ import com.example.presentation.components.EmptyStateIllustration
 import com.example.presentation.components.FilesDateHeader
 import com.example.presentation.components.FilesDocumentGridTile
 import com.example.presentation.components.FilesDocumentRow
+import com.example.presentation.components.MoveCategoryDialog
 import com.example.presentation.documents.DocumentGroupingUtils
 import com.example.presentation.documents.DocumentSortOrder
 import com.example.presentation.home.HomeViewModel
@@ -90,6 +91,7 @@ fun CategoryDocumentsScreen(
     var inScreenQuery by remember { mutableStateOf("") }
     var showAddBottomSheet by remember { mutableStateOf(false) }
     var contextualDoc by remember { mutableStateOf<DocumentItem?>(null) }
+    var docForMove by remember { mutableStateOf<DocumentItem?>(null) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var showBatchDeleteDialog by remember { mutableStateOf(false) }
     var showMoveCategoryDialog by remember { mutableStateOf(false) }
@@ -721,6 +723,8 @@ fun CategoryDocumentsScreen(
                 showRenameDialog = true
             },
             onMove = { target ->
+                docForMove = target
+                contextualDoc = null
                 showMoveCategoryDialog = true
             },
             onCopy = { target ->
@@ -876,44 +880,22 @@ fun CategoryDocumentsScreen(
     }
 
     // Move Single Document to Category Dialog
-    if (showMoveCategoryDialog && contextualDoc != null) {
-        val currentDoc = contextualDoc!!
-        AlertDialog(
-            onDismissRequest = { showMoveCategoryDialog = false },
-            title = { Text("Move to Category") },
-            text = {
-                Column {
-                    Text(
-                        text = "Choose a destination category:",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    categories.filter { it.id != categoryId }.forEach { cat ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    homeViewModel.updateDocumentCategory(currentDoc.id, cat.id)
-                                    showMoveCategoryDialog = false
-                                    contextualDoc = null
-                                }
-                                .padding(vertical = 10.dp, horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CategoryIcon(iconName = cat.iconName, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(cat.name, style = MaterialTheme.typography.bodyLarge)
-                        }
-                    }
-                }
+    if (showMoveCategoryDialog && docForMove != null) {
+        val currentDoc = docForMove!!
+        MoveCategoryDialog(
+            title = "Move to Category",
+            subtitle = "Choose a destination category:",
+            currentCategoryId = currentDoc.categoryId,
+            categories = categories.filter { it.id != categoryId },
+            onSelectCategory = { catId ->
+                showMoveCategoryDialog = false
+                docForMove = null
+                homeViewModel.updateDocumentCategory(currentDoc.id, catId)
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showMoveCategoryDialog = false }) {
-                    Text("Cancel")
-                }
+            onCreateCategory = { name -> homeViewModel.createCategory(name) },
+            onDismiss = {
+                showMoveCategoryDialog = false
+                docForMove = null
             }
         )
     }
