@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DocMind — Private On-Device Document Vault for Android</title>
+<meta name="description" content="Download DocMind for Android. Store PDFs, notes, and scans in a private on-device vault with offline OCR, semantic search, and cited AI answers." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='26' fill='%23F7F5F0'/%3E%3Cpath d='M28 24H60C83 24 96 38 96 60C96 82 83 96 60 96H28ZM46 40V80H59C72 80 78 72 78 60C78 48 72 40 59 40Z' fill='%23121211' fill-rule='evenodd'/%3E%3Ccircle cx='62' cy='60' r='8.5' fill='%23D94E28'/%3E%3Crect x='28' y='24' width='18' height='10' rx='2' fill='%23D94E28'/%3E%3C/svg%3E" />
+<style>
+:root {
+--canvas: #F7F5F0;
+--paper: #FFFFFF;
+--paper-subtle: #EFECE4;
+--ink: #121211;
+--ink-secondary: #58544D;
+--ink-muted: #7C776E;
+--hairline: #DDD8CE;
+--hairline-strong: #C5BFB3;
+--accent: #D94E28;
+--accent-hover: #BF411E;
+--accent-subtle: rgba(217, 78, 40, 0.10);
+--on-accent: #FFFFFF;
+--phone-bezel: #1B1A18;
+--phone-frame-border: #D2CCC0;
+--shadow-soft: 0 22px 54px rgba(18, 18, 17, 0.08);
+--radius-card: 18px;
+--radius-pill: 999px;
+--font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+--font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+html[data-theme="dark"] {
+--canvas: #121211;
+--paper: #1B1A18;
+--paper-subtle: #242220;
+--ink: #F5F2EB;
+--ink-secondary: #B4AFA6;
+--ink-muted: #878279;
+--hairline: #2C2A27;
+--hairline-strong: #3E3B36;
+--accent: #E8623C;
+--accent-hover: #F2724D;
+--accent-subtle: rgba(232, 98, 60, 0.14);
+--on-accent: #121211;
+--phone-bezel: #0B0B0A;
+--phone-frame-border: #33302B;
+--shadow-soft: 0 24px 64px rgba(0, 0, 0, 0.45);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html {
+scroll-behavior: smooth;
+background: var(--canvas);
+color: var(--ink);
+}
+body {
+margin: 0;
+font-family: var(--font-sans);
+background: var(--canvas);
+color: var(--ink);
+line-height: 1.55;
+-webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+button:focus-visible, a:focus-visible {
+outline: 2px solid var(--accent);
+outline-offset: 3px;
+}
+.container {
+width: 100%;
+max-width: 1120px;
+margin: 0 auto;
+padding: 0 24px;
+}
+.topbar {
+position: sticky;
+top: 0;
+z-index: 40;
+background: color-mix(in srgb, var(--canvas) 88%, transparent);
+backdrop-filter: blur(14px);
+-webkit-backdrop-filter: blur(14px);
+border-bottom: 1px solid var(--hairline);
+}
+.topbar-inner {
+height: 68px;
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 16px;
+}
+.brand {
+display: inline-flex;
+align-items: center;
+gap: 11px;
+font-weight: 800;
+font-size: 1.18rem;
+letter-spacing: -0.03em;
+}
+.brand-tile {
+width: 34px;
+height: 34px;
+border-radius: 9px;
+background: var(--paper);
+border: 1px solid var(--hairline-strong);
+display: grid;
+place-items: center;
+padding: 6px;
+flex-shrink: 0;
+}
+.brand-tile svg { width: 100%; height: 100%; display: block; }
+.nav-actions {
+display: flex;
+align-items: center;
+gap: 10px;
+}
+.nav-link {
+font-size: 0.9rem;
+font-weight: 600;
+color: var(--ink-secondary);
+padding: 8px 12px;
+border-radius: var(--radius-pill);
+transition: color 0.15s ease, background-color 0.15s ease;
+}
+.nav-link:hover {
+color: var(--ink);
+background: var(--paper-subtle);
+}
+.icon-btn {
+width: 38px;
+height: 38px;
+border-radius: 50%;
+border: 1px solid var(--hairline);
+background: var(--paper);
+color: var(--ink);
+display: grid;
+place-items: center;
+cursor: pointer;
+transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.icon-btn:hover { border-color: var(--hairline-strong); }
+.nav-cta {
+display: inline-flex;
+align-items: center;
+gap: 7px;
+background: var(--ink);
+color: var(--canvas);
+font-size: 0.875rem;
+font-weight: 700;
+padding: 9px 16px;
+border-radius: var(--radius-pill);
+transition: opacity 0.15s ease;
+}
+.nav-cta:hover { opacity: 0.88; }
+.hero {
+padding: 56px 0 72px;
+border-bottom: 1px solid var(--hairline);
+}
+.hero-grid {
+display: grid;
+grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+gap: 56px;
+align-items: center;
+}
+.version-chip {
+display: inline-flex;
+align-items: center;
+gap: 8px;
+font-family: var(--font-mono);
+font-size: 0.78rem;
+font-weight: 600;
+color: var(--ink-secondary);
+background: var(--paper);
+border: 1px solid var(--hairline);
+padding: 6px 12px;
+border-radius: var(--radius-pill);
+margin-bottom: 22px;
+}
+.status-dot {
+width: 7px;
+height: 7px;
+border-radius: 50%;
+background: var(--accent);
+display: inline-block;
+}
+h1 {
+margin: 0 0 18px;
+font-size: clamp(2.35rem, 4.6vw, 3.65rem);
+font-weight: 800;
+line-height: 1.04;
+letter-spacing: -0.035em;
+max-width: 15ch;
+}
+.hero-copy {
+margin: 0 0 30px;
+font-size: 1.08rem;
+color: var(--ink-secondary);
+max-width: 52ch;
+line-height: 1.62;
+}
+.cta-row {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+gap: 12px;
+margin-bottom: 16px;
+}
+.btn-primary {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+gap: 10px;
+background: var(--accent);
+color: #FFFFFF;
+font-size: 0.98rem;
+font-weight: 700;
+padding: 15px 26px;
+border-radius: var(--radius-pill);
+border: 1px solid transparent;
+cursor: pointer;
+box-shadow: 0 10px 26px rgba(217, 78, 40, 0.24);
+transition: background-color 0.15s ease, transform 0.15s ease;
+}
+.btn-primary:hover {
+background: var(--accent-hover);
+transform: translateY(-1px);
+}
+.btn-secondary {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+gap: 8px;
+background: var(--paper);
+color: var(--ink);
+font-size: 0.94rem;
+font-weight: 600;
+padding: 14px 20px;
+border-radius: var(--radius-pill);
+border: 1px solid var(--hairline-strong);
+transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.btn-secondary:hover {
+background: var(--paper-subtle);
+}
+.meta-note {
+font-family: var(--font-mono);
+font-size: 0.78rem;
+color: var(--ink-muted);
+display: flex;
+flex-wrap: wrap;
+gap: 16px;
+}
+.showcase-wrap {
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 18px;
+}
+.phone-frame {
+width: 296px;
+max-width: 100%;
+padding: 10px;
+border-radius: 38px;
+background: var(--phone-bezel);
+border: 1px solid var(--phone-frame-border);
+box-shadow: var(--shadow-soft);
+}
+.phone-screen {
+position: relative;
+border-radius: 29px;
+overflow: hidden;
+background: var(--canvas);
+aspect-ratio: 9 / 19.6;
+}
+.phone-screen img {
+width: 100%;
+height: 100%;
+object-fit: cover;
+display: block;
+transition: opacity 0.18s ease;
+}
+.screen-tabs {
+display: flex;
+flex-wrap: nowrap;
+justify-content: center;
+gap: 4px;
+max-width: 100%;
+overflow-x: auto;
+background: var(--paper);
+border: 1px solid var(--hairline);
+padding: 5px;
+border-radius: var(--radius-pill);
+box-shadow: 0 8px 24px rgba(18, 18, 17, 0.06);
+}
+.screen-tab {
+border: 0;
+background: transparent;
+color: var(--ink-secondary);
+font-family: var(--font-sans);
+font-size: 0.78rem;
+font-weight: 600;
+padding: 7px 11px;
+border-radius: var(--radius-pill);
+white-space: nowrap;
+cursor: pointer;
+}
+.screen-tab[aria-selected="true"] {
+background: var(--ink);
+color: var(--canvas);
+}
+.screen-caption {
+font-size: 0.85rem;
+color: var(--ink-secondary);
+text-align: center;
+min-height: 1.4em;
+}
+.section {
+padding: 68px 0;
+border-bottom: 1px solid var(--hairline);
+}
+.section-head {
+display: flex;
+justify-content: space-between;
+align-items: flex-end;
+gap: 24px;
+margin-bottom: 32px;
+flex-wrap: wrap;
+}
+h2 {
+margin: 0;
+font-size: clamp(1.6rem, 2.8vw, 2.2rem);
+font-weight: 800;
+letter-spacing: -0.025em;
+line-height: 1.15;
+}
+.section-sub {
+margin: 0;
+color: var(--ink-secondary);
+max-width: 48ch;
+font-size: 0.98rem;
+}
+.spec-ledger {
+background: var(--paper);
+border: 1px solid var(--hairline);
+border-radius: var(--radius-card);
+overflow: hidden;
+}
+.spec-row {
+display: grid;
+grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) auto;
+gap: 20px;
+align-items: center;
+padding: 22px 26px;
+border-bottom: 1px solid var(--hairline);
+}
+.spec-row:last-child { border-bottom: 0; }
+.spec-title {
+font-weight: 700;
+font-size: 1rem;
+color: var(--ink);
+}
+.spec-desc {
+font-size: 0.93rem;
+color: var(--ink-secondary);
+}
+.spec-stack {
+font-family: var(--font-mono);
+font-size: 0.78rem;
+font-weight: 600;
+color: var(--ink-secondary);
+background: var(--paper-subtle);
+border: 1px solid var(--hairline);
+padding: 5px 10px;
+border-radius: 7px;
+white-space: nowrap;
+}
+.steps-grid {
+display: grid;
+grid-template-columns: repeat(3, minmax(0, 1fr));
+gap: 18px;
+}
+.step-box {
+background: var(--paper);
+border: 1px solid var(--hairline);
+border-radius: var(--radius-card);
+padding: 26px;
+}
+.step-num {
+display: inline-grid;
+place-items: center;
+width: 28px;
+height: 28px;
+border-radius: 50%;
+background: var(--accent-subtle);
+color: var(--accent);
+font-family: var(--font-mono);
+font-size: 0.82rem;
+font-weight: 700;
+margin-bottom: 14px;
+}
+.step-box h3 {
+margin: 0 0 8px;
+font-size: 1.05rem;
+font-weight: 700;
+}
+.step-box p {
+margin: 0;
+font-size: 0.92rem;
+color: var(--ink-secondary);
+}
+.final-cta {
+padding: 64px 0;
+}
+.cta-panel {
+background: var(--paper);
+border: 1px solid var(--hairline);
+border-radius: 22px;
+padding: 40px 36px;
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 28px;
+flex-wrap: wrap;
+}
+.cta-panel p {
+margin: 8px 0 0;
+color: var(--ink-secondary);
+max-width: 52ch;
+}
+footer {
+border-top: 1px solid var(--hairline);
+padding: 28px 0 42px;
+font-size: 0.86rem;
+color: var(--ink-muted);
+}
+.footer-inner {
+display: flex;
+justify-content: space-between;
+align-items: center;
+gap: 16px;
+flex-wrap: wrap;
+}
+.footer-links {
+display: flex;
+gap: 20px;
+flex-wrap: wrap;
+}
+.footer-links a:hover { color: var(--ink); }
+@media (max-width: 900px) {
+.hero-grid { grid-template-columns: 1fr; gap: 40px; }
+.spec-row { grid-template-columns: 1fr; gap: 8px; }
+.spec-stack { justify-self: start; }
+.steps-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+.nav-link { display: none; }
+.hero { padding: 36px 0 52px; }
+.cta-panel { padding: 28px 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+*, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+<div class="container topbar-inner">
+<a class="brand" href="#top" aria-label="DocMind home">
+<span class="brand-tile" aria-hidden="true">
+<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+<path d="M 28 24 H 60 C 83 24 96 38 96 60 C 96 82 83 96 60 96 H 28 Z M 46 40 V 80 H 59 C 72 80 78 72 78 60 C 78 48 72 40 59 40 Z" fill="currentColor" fill-rule="evenodd" />
+<circle cx="62" cy="60" r="8.5" fill="var(--accent)" />
+<rect x="28" y="24" width="18" height="10" rx="2" fill="var(--accent)" />
+</svg>
+</span>
+<span>DocMind</span>
+</a>
+<nav class="nav-actions" aria-label="Primary actions">
+<a class="nav-link" href="#architecture">Architecture</a>
+<a class="nav-link" href="#install">Install guide</a>
+<a class="nav-link" href="https://github.com/varun-min-1302/DocMind-Ai" target="_blank" rel="noopener">GitHub</a>
+<button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch color theme" title="Toggle Light / Dark theme">
+<svg id="theme-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+<svg id="theme-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+</button>
+<a class="nav-cta" href="https://github.com/varun-min-1302/DocMind-Ai/releases/download/v1.1.0/DocMind-v1.1.0.apk" data-apk-link>Download</a>
+</nav>
+</div>
+</header>
+<main id="top">
+<section class="hero">
+<div class="container hero-grid">
+<div>
+<div class="version-chip">
+<span class="status-dot" aria-hidden="true"></span>
+<span id="release-version-label">v1.1.0 · Android 7.0+ (API 24+)</span>
+</div>
+<h1>Private documents, indexed on your phone.</h1>
+<p class="hero-copy">
+DocMind is an offline-first document vault for Android. Import PDFs, Word files, notes, and camera scans, extract text locally, search by meaning with on-device embeddings, and ask grounded questions with exact page citations.
+</p>
+<div class="cta-row">
+<a id="download-apk-btn" class="btn-primary" href="https://github.com/varun-min-1302/DocMind-Ai/releases/download/v1.1.0/DocMind-v1.1.0.apk" data-apk-link>
+<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+<span id="download-btn-text">Download APK (v1.1.0)</span>
+</a>
+<a class="btn-secondary" href="https://github.com/varun-min-1302/DocMind-Ai/releases" target="_blank" rel="noopener">
+Release notes &amp; archive
+</a>
+</div>
+<div class="meta-note">
+<span id="apk-size-label">125.8 MB signed APK</span>
+<span>Zero telemetry</span>
+<span>No account required</span>
+</div>
+</div>
+<div class="showcase-wrap">
+<div class="phone-frame">
+<div class="phone-screen">
+<img id="phone-preview-img" src="assets/vault_home.png" alt="DocMind Android app Home Vault interface" />
+</div>
+</div>
+<div class="screen-tabs" role="tablist" aria-label="App screen preview">
+<button class="screen-tab" role="tab" aria-selected="true" data-src="assets/vault_home.png" data-caption="Home Vault with cover shelf, quick actions, and Liquid Glass navigation.">Home</button>
+<button class="screen-tab" role="tab" aria-selected="false" data-src="assets/vault_documents.png" data-caption="Chronological &amp; categorized archive with sorting and batch actions.">Documents</button>
+<button class="screen-tab" role="tab" aria-selected="false" data-src="assets/vault_search.png" data-caption="Instant hybrid search combining SQLite FTS4 and vector similarity.">Search</button>
+<button class="screen-tab" role="tab" aria-selected="false" data-src="assets/vault_ai_assistant.png" data-caption="Ask Vault assistant citing verified document pages and passages.">Ask AI</button>
+<button class="screen-tab" role="tab" aria-selected="false" data-src="assets/vault_home_dark.png" data-caption="Warm Charcoal dark mode crafted for low-glare document reading.">Dark UI</button>
+</div>
+<div id="screen-caption" class="screen-caption">Home Vault with cover shelf, quick actions, and Liquid Glass navigation.</div>
+</div>
+</div>
+</section>
+<section id="architecture" class="section">
+<div class="container">
+<div class="section-head">
+<h2>Built for local-first control</h2>
+<p class="section-sub">Your files stay inside Android app-private storage. Indexing, OCR, and vector math run directly on your device hardware.</p>
+</div>
+<div class="spec-ledger">
+<div class="spec-row">
+<div class="spec-title">On-device OCR &amp; ingestion</div>
+<div class="spec-desc">Extracts text page-by-page from camera scans, photos, and PDFs into bounded chunks without uploading documents.</div>
+<div class="spec-stack">ML Kit · PdfRenderer</div>
+</div>
+<div class="spec-row">
+<div class="spec-title">Hybrid lexical &amp; semantic search</div>
+<div class="spec-desc">Merges keyword matches with 384-dimensional MiniLM dense vector embeddings using Reciprocal Rank Fusion.</div>
+<div class="spec-stack">SQLite FTS4 · ONNX Runtime</div>
+</div>
+<div class="spec-row">
+<div class="spec-title">Grounded answers &amp; optional Gemini</div>
+<div class="spec-desc">Synthesizes answers offline with source badges, or optionally uses your personal Gemini key encrypted in Keystore.</div>
+<div class="spec-stack">Local RAG · AES-256-GCM</div>
+</div>
+<div class="spec-row">
+<div class="spec-title">Biometric &amp; PIN protection</div>
+<div class="spec-desc">Protects sensitive files behind Android BiometricPrompt, salted PBKDF2 PIN hashing, and configurable auto-lock timers.</div>
+<div class="spec-stack">Android Keystore · Biometrics</div>
+</div>
+</div>
+</div>
+</section>
+<section id="install" class="section">
+<div class="container">
+<div class="section-head">
+<h2>Install on Android in under a minute</h2>
+<p class="section-sub">Distributed directly via signed APK packages from GitHub Releases.</p>
+</div>
+<div class="steps-grid">
+<div class="step-box">
+<span class="step-num">1</span>
+<h3>Download the APK</h3>
+<p>Tap <strong>Download APK</strong> above to pull the latest signed build directly from the official GitHub release.</p>
+</div>
+<div class="step-box">
+<span class="step-num">2</span>
+<h3>Approve the installer</h3>
+<p>Open the downloaded file from your notification shade and allow installs from your browser when Android prompts once.</p>
+</div>
+<div class="step-box">
+<span class="step-num">3</span>
+<h3>Import your first document</h3>
+<p>Open DocMind, optionally configure a PIN or fingerprint lock in Settings, and add your first PDF or scan.</p>
+</div>
+</div>
+</div>
+</section>
+<section class="final-cta">
+<div class="container">
+<div class="cta-panel">
+<div>
+<h2>Ready to take your archive offline?</h2>
+<p>Download DocMind v1.1.0 for Android 7.0 or newer, or inspect the complete Android source repository on GitHub.</p>
+</div>
+<div class="cta-row" style="margin:0;">
+<a class="btn-primary" href="https://github.com/varun-min-1302/DocMind-Ai/releases/download/v1.1.0/DocMind-v1.1.0.apk" data-apk-link>
+Download APK (v1.1.0)
+</a>
+<a class="btn-secondary" href="https://github.com/varun-min-1302/DocMind-Ai" target="_blank" rel="noopener">
+View source code
+</a>
+</div>
+</div>
+</div>
+</section>
+</main>
+<footer>
+<div class="container footer-inner">
+<div>DocMind AI · Offline-first Android Document Vault</div>
+<div class="footer-links">
+<a href="https://github.com/varun-min-1302/DocMind-Ai" target="_blank" rel="noopener">Repository</a>
+<a href="https://github.com/varun-min-1302/DocMind-Ai/releases" target="_blank" rel="noopener">Releases</a>
+<a href="https://github.com/varun-min-1302/DocMind-Ai/blob/main/LICENSE" target="_blank" rel="noopener">Apache 2.0 License</a>
+</div>
+</div>
+</footer>
+<script>
+(function () {
+const root = document.documentElement;
+const toggleBtn = document.getElementById("theme-toggle");
+const moonIcon = document.getElementById("theme-icon-moon");
+const sunIcon = document.getElementById("theme-icon-sun");
+const tabs = document.querySelectorAll(".screen-tab");
+const previewImg = document.getElementById("phone-preview-img");
+const captionEl = document.getElementById("screen-caption");
+function applyTheme(theme) {
+root.setAttribute("data-theme", theme);
+const isDark = theme === "dark";
+moonIcon.style.display = isDark ? "none" : "block";
+sunIcon.style.display = isDark ? "block" : "none";
+}
+if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+applyTheme("dark");
+}
+toggleBtn.addEventListener("click", () => {
+const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+applyTheme(next);
+});
+tabs.forEach((tab) => {
+tab.addEventListener("click", () => {
+tabs.forEach((t) => t.setAttribute("aria-selected", "false"));
+tab.setAttribute("aria-selected", "true");
+previewImg.src = tab.dataset.src;
+previewImg.alt = "DocMind " + tab.textContent.trim() + " screen";
+captionEl.textContent = tab.dataset.caption;
+});
+});
+// Automatically sync latest GitHub release APK URL & size when available
+fetch("https://api.github.com/repos/varun-min-1302/DocMind-Ai/releases/latest")
+.then((res) => (res.ok ? res.json() : null))
+.then((release) => {
+if (!release || !Array.isArray(release.assets)) return;
+const apk = release.assets.find((a) => a.name && a.name.toLowerCase().endsWith(".apk"));
+if (!apk || !apk.browser_download_url) return;
+document.querySelectorAll("[data-apk-link]").forEach((el) => {
+el.href = apk.browser_download_url;
+});
+const tag = release.tag_name || "v1.1.0";
+const mb = apk.size ? (apk.size / (1024 * 1024)).toFixed(1) + " MB" : null;
+document.getElementById("release-version-label").textContent = tag + " · Android 7.0+ (API 24+)";
+document.getElementById("download-btn-text").textContent = "Download APK (" + tag + ")";
+if (mb) {
+document.getElementById("apk-size-label").textContent = mb + " signed APK";
+}
+})
+.catch(() => {  });
+})();
+</script>
+</body>
+</html>
